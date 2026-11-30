@@ -1,4 +1,4 @@
--- Medição de uso do Supermatch, SEM rastrear ninguém (desenho em docs/uso_do_site.md).
+-- Medição de uso da Econolista, SEM rastrear ninguém (desenho em docs/uso_do_site.md).
 -- Rode o script inteiro no SQL Editor do Supabase. Pode rodar mais de uma vez: não apaga nem altera nada que já exista.
 -- Nenhuma tabela existente é tocada. A API só passa a contar depois que este script rodar; até lá, a contagem falha em silêncio e a busca segue normal.
 

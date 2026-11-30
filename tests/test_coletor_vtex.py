@@ -193,6 +193,61 @@ def teste_atacadao_graphql_e_ean():
     assert len([ch for ch in http.chamadas if "graphql" in ch[1]]) == 1                       # totalCount alcançado: não pede mais páginas
 
 
+def no_por_quilo(nome, preco, lista, multiplicador, unidade="kg", id_produto=500):
+    no = no_graphql(id_produto, nome, [(1, preco)], unidade=unidade, categorias=("Hortifrúti", "Legumes"))
+    no["unitMultiplier"] = multiplicador
+    if lista is not None:
+        no["offers"]["offers"][0]["listPrice"] = lista
+    return no
+
+
+def teste_atacadao_por_quilo_com_o_price_da_porcao():
+    # desde 26/11/2026 o `price` de um item por quilo com multiplicador menor que 1 é o da porção mínima (150 g: R$ 2,68) e o `listPrice` é o do quilo (R$ 17,90).
+    # O banco chegou a guardar "tomate R$ 2,68 o quilo" (dados reais de 26/11: Tomate Italiano Quilo, Cebola Roxa Quilo, Queijo Minas Padrão Porto Alegre...).
+    f = c.preco_do_quilo_do_atacadao
+    assert f(no_por_quilo("Tomate Italiano Quilo", 2.68, 17.9, 0.15), 2.68) == 17.9                    # vale o listPrice (2.68 / 0.15 daria 17.87)
+    assert f(no_por_quilo("Cebola Roxa Quilo", 1.78, 11.9, 0.15), 1.78) == 11.9
+    assert f(no_por_quilo("Queijo Minas Padrão Porto Alegre", 13.99, 34.99, 0.4), 13.99) == 34.99
+    assert f(no_por_quilo("Alho a granel Quilo", 1.19, 11.9, 0.1), 1.19) == 11.9
+    # a porção em promoção: o price fica abaixo de listPrice x multiplicador, e o quilo é o price / multiplicador
+    assert f(no_por_quilo("Tomate em promoção", 2.0, 17.9, 0.15), 2.0) == 13.33
+    # multiplicador 1 ou maior: o price já é o do quilo
+    assert f(no_por_quilo("Melancia Baby Quilo", 5.99, 5.99, 1.5), 5.99) == 5.99
+    assert f(no_por_quilo("Repolho Roxo Quilo", 4.99, 4.99, 1), 4.99) == 4.99
+    assert f(no_por_quilo("Acém Porcionado", 39.9, 39.9, 1.2), 39.9) == 39.9
+    # o comportamento antigo (até 24/11: price = quilo, mesmo com multiplicador < 1) continua certo se a loja voltar a ele, com ou sem promoção
+    assert f(no_por_quilo("Tomate (como era)", 17.9, 17.9, 0.15), 17.9) == 17.9
+    assert f(no_por_quilo("Tomate (como era, em promoção)", 14.9, 17.9, 0.15), 14.9) == 14.9
+    # sem listPrice para conferir, ou sem multiplicador: o price, como sempre valeu
+    assert f(no_por_quilo("Tomate sem listPrice", 2.68, None, 0.15), 2.68) == 2.68
+    assert f(no_por_quilo("Tomate sem multiplicador", 17.9, 17.9, None), 17.9) == 17.9
+    # o que não é por quilo não é mexido, nem com multiplicador menor que 1
+    assert f(no_por_quilo("Arroz 5kg", 22.5, 40.0, 0.15, unidade="un"), 22.5) == 22.5
+    # com faixas, vale o listPrice da faixa de 1 unidade
+    com_faixas = no_graphql(501, "Queijo Minas com faixa", [(6, 11.0), (1, 13.99)], unidade="kg")
+    com_faixas["unitMultiplier"] = 0.4
+    for oferta in com_faixas["offers"]["offers"]:
+        oferta["listPrice"] = 34.99 if oferta["minQuantity"] == 1 else 27.5
+    assert f(com_faixas, 13.99) == 34.99
+
+
+def teste_atacadao_baixa_o_item_por_quilo_com_o_preco_do_quilo():
+    nos = [no_por_quilo("Tomate Italiano Quilo", 2.68, 17.9, 0.15, id_produto=700), no_por_quilo("Melancia Baby Quilo", 5.99, 5.99, 1.5, id_produto=800)]
+    nos[0]["offers"]["offers"].append({"price": 2.0, "listPrice": 12.0, "minQuantity": 10})        # faixa de atacado: item por quilo não leva
+
+    def resposta(url, corpo):
+        if "graphql" in url:
+            return {"data": {"search": {"products": {"pageInfo": {"totalCount": len(nos)}, "edges": [{"node": n} for n in nos]}}}}
+        return []
+
+    linhas = {l["nome"]: l for l in c.baixar_atacadao(HttpFalso(resposta), "tomate")}
+    tomate = linhas["Tomate Italiano Quilo"]
+    assert (tomate["preco_varejo"], tomate["preco_atacado"], tomate["quantidade_atacado"]) == (17.9, 17.9, 1)
+    assert tomate["unidade"] == "kg" and tomate["multiplicador"] == 0.15 and tomate["peso_variavel"] is True
+    melancia = linhas["Melancia Baby Quilo"]
+    assert (melancia["preco_varejo"], melancia["multiplicador"]) == (5.99, 1.5)
+
+
 def teste_ean_do_atacadao_divide_o_lote_e_segue_sem_ean():
     ids = [str(1000 + i) for i in range(8)]
     chamadas = []
@@ -304,6 +359,26 @@ def teste_http_nao_repete_erro_definitivo_e_desiste():
         assert abrir.call_count == 3
 
 
+def teste_cada_mercado_recebe_as_consultas_dele():
+    termo = {"termo": "sal", "consultas": ["sal"], "consultas_super_abc": ["sal refinado", "sal grosso"]}
+    assert c.consultas_do_termo(termo, "Super ABC") == ["sal refinado", "sal grosso"]            # a consulta própria do mercado
+    assert c.consultas_do_termo(termo, "Supernosso") == ["sal"]                                    # os outros seguem a `consultas`
+    assert c.consultas_do_termo({"termo": "arroz"}, "Super ABC") == ["arroz"]                      # sem nenhuma: o nome do termo
+    assert c.consultas_do_termo({"termo": "x", "consultas": ["a"], "consultas_apoio_entrega": ["b"]}, "Apoio Entrega") == ["b"]   # espaço vira "_"
+    assert c.consultas_do_termo({"termo": "x", "consultas": ["a"], "consultas_super_abc": []}, "Super ABC") == ["a"]               # vazio não vale
+
+    pedidas = []
+
+    def baixar(mercado):
+        def baixador(http, consulta):
+            pedidas.append((mercado, consulta))
+            return []
+        return baixador
+
+    c.coletar(object(), ["Super ABC", "Supernosso"], [termo], 100, baixadores={"Super ABC": baixar("Super ABC"), "Supernosso": baixar("Supernosso")}, segunda_rodada=False)
+    assert sorted(pedidas) == [("Super ABC", "sal grosso"), ("Super ABC", "sal refinado"), ("Supernosso", "sal")]
+
+
 def teste_coletar_continua_depois_de_um_erro():
     def baixar_ok(http, consulta):
         return [{"id_origem": consulta, "nome": consulta, "categoria": "", "peso_variavel": False}]
@@ -413,49 +488,161 @@ def teste_lista_de_hortifruti_do_repositorio():
             assert not c.passa_no_filtro({"nome": nome, "categoria": categoria, "peso_variavel": True}, por_termo[termo]), f"{termo}: deveria sair: {nome} [{categoria}]"
 
 
-def teste_a_carga_diaria_coleta_a_lista_de_produtos_e_a_de_hortifruti_numa_coleta_so():
-    """A gravação apaga os produtos antigos do mercado: uma carga que usasse SÓ a lista de hortifrúti (28 termos) apagaria os outros ~2.000
-    produtos de cada mercado, e uma que usasse só a de produtos apagaria o hortifrúti. Por isso as duas vão juntas, por um caminho só."""
+def teste_a_carga_diaria_coleta_as_tres_listas_numa_coleta_so():
+    """A gravação apaga os produtos antigos do mercado: uma carga que usasse SÓ uma das listas (a de hortifrúti tem 28 termos, a de carnes 10)
+    apagaria os outros ~2.000 produtos de cada mercado, e uma que não usasse uma delas apagaria o que ela trouxe. Por isso as três vão juntas, por um caminho só."""
     teto, padrao = c.carregar_lista()
-    assert not [t["termo"] for t in padrao if t.get("aceita_peso_variavel") or t.get("grupo") == "Hortifrúti"], "a lista de produtos não tem hortifrúti"
-    assert c.LISTA_PADRAO.name == "lista_de_produtos.json" and c.LISTA_HORTIFRUTI.name == "lista_hortifruti.json"
+    assert not [t["termo"] for t in padrao if t.get("grupo") == "Hortifrúti"], "a lista de produtos não tem hortifrúti"
+    # só os oito tipos de carne e frios que também se vendem a peso aceitam peso variável na lista de produtos (etapa 5 dos cortes a peso)
+    assert {t["termo"] for t in padrao if t.get("aceita_peso_variavel")} == TERMOS_DE_CARNE_QUE_JA_ESTAO_NA_LISTA_DE_100
+    assert c.LISTA_PADRAO.name == "lista_de_produtos.json" and c.LISTA_HORTIFRUTI.name == "lista_hortifruti.json" and c.LISTA_CARNES.name == "lista_carnes_e_frios.json"
     _, hortifruti = c.carregar_lista(c.LISTA_HORTIFRUTI)
     assert hortifruti and all(t.get("aceita_peso_variavel") and t.get("grupo") == "Hortifrúti" for t in hortifruti)
-    assert not {t["termo"] for t in hortifruti} & {t["termo"] for t in padrao}
+    _, carnes = c.carregar_lista(c.LISTA_CARNES)
+    assert len(carnes) == 10 and all(t.get("aceita_peso_variavel") for t in carnes)
+    nomes = [t["termo"] for t in padrao + hortifruti + carnes]
+    assert len(nomes) == len(set(nomes)), "nenhum termo se repete entre as três listas"
 
     teto_da_carga, termos = c.carregar_lista_da_carga()
-    assert teto_da_carga == teto == 100 and len(termos) == len(padrao) + len(hortifruti) == 128
-    assert [t["termo"] for t in termos] == [t["termo"] for t in padrao] + [t["termo"] for t in hortifruti]       # a de produtos primeiro: o repetido fica com ela
+    assert teto_da_carga == teto == 100 and len(termos) == len(padrao) + len(hortifruti) + len(carnes) == 138
+    assert [t["termo"] for t in termos] == nomes                                    # a de produtos primeiro, depois a de hortifrúti, depois a de carnes
 
-    # a carga lê a lista pelo caminho único; nada mais lê um arquivo de lista (o robô e a API usam o que a carga lhes entrega)
+    # a carga lê as listas pelo caminho único; nada mais lê um arquivo de lista (o robô e a API usam o que a carga lhes entrega)
     carga = (c.RAIZ / "alimentar_banco.py").read_text(encoding="utf-8")
-    assert "carregar_lista_da_carga()" in carga and "carregar_lista(" not in carga and "LISTA_HORTIFRUTI" not in carga and "LISTA_PADRAO" not in carga
+    assert "carregar_lista_da_carga()" in carga and "carregar_lista(" not in carga
+    assert not [n for n in ("LISTA_HORTIFRUTI", "LISTA_PADRAO", "LISTA_CARNES") if n in carga]
     assert "lista_hortifruti" not in (c.RAIZ / "api_supabase.py").read_text(encoding="utf-8")
+    assert "lista_carnes_e_frios" not in (c.RAIZ / "api_supabase.py").read_text(encoding="utf-8")
+
+
+# ============================== carnes e queijos a peso (a lista própria, na carga diária desde a etapa 5) ==============================
+
+# Os tipos do plano que já tinham termo na lista de 100 (o item embalado): na etapa 5 esses termos passaram a aceitar peso variável (docs/carnes_e_frios.md).
+TERMOS_DE_CARNE_QUE_JA_ESTAO_NA_LISTA_DE_100 = {"frango congelado", "peito de frango", "carne moída", "linguiça", "bacon", "presunto", "queijo mussarela", "queijo prato"}
+
+
+def teste_lista_de_carnes_e_frios_do_repositorio():
+    from casos_carnes import CASOS, SUPER_ABC
+    teto, termos = c.carregar_lista(c.RAIZ / "dados" / "lista_carnes_e_frios.json")
+    nomes = [t["termo"] for t in termos]
+    assert teto == 100 and len(nomes) == len(set(nomes)) == 10 and set(CASOS) == set(nomes) == set(SUPER_ABC["entram"]) == set(SUPER_ABC["saem"]), (len(nomes), set(CASOS) ^ set(nomes))
+    for t in termos:
+        assert t["grupo"] in ("Carnes", "Frios e queijos") and t["aceita_peso_variavel"] is True and t["nome_inclui"] and t["consultas"] and t["categorias"], t["termo"]
+        for chave in ("categorias", "categorias_proibidas", "nome_exclui", "nome_inclui"):
+            for padrao in t.get(chave, []):
+                re.compile(padrao)
+    por_termo = {t["termo"]: t for t in termos}
+    for termo, caso in CASOS.items():
+        assert caso["entram"], f"{termo}: precisa de ao menos um caso que entra"
+        for nome, categoria in caso["entram"]:
+            assert c.passa_no_filtro({"nome": nome, "categoria": categoria, "peso_variavel": True}, por_termo[termo]), f"{termo}: deveria entrar: {nome} [{categoria}]"
+            assert c.passa_no_filtro({"nome": nome, "categoria": categoria, "peso_variavel": False}, por_termo[termo]), f"{termo}: o embalado também entra: {nome}"
+        for nome, categoria in caso["saem"]:
+            assert not c.passa_no_filtro({"nome": nome, "categoria": categoria, "peso_variavel": True}, por_termo[termo]), f"{termo}: deveria sair: {nome} [{categoria}]"
+    # o Super ABC não traz categoria (nem o campo peso_variavel): só o nome decide
+    for termo, nomes_do_abc in SUPER_ABC["entram"].items():
+        for nome in nomes_do_abc:
+            assert c.passa_no_filtro({"nome": nome, "preco_varejo": 5.0}, por_termo[termo]), f"Super ABC, {termo}: deveria entrar: {nome}"
+    for termo, nomes_do_abc in SUPER_ABC["saem"].items():
+        for nome in nomes_do_abc:
+            assert not c.passa_no_filtro({"nome": nome, "preco_varejo": 5.0}, por_termo[termo]), f"Super ABC, {termo}: deveria sair: {nome}"
+    # a mesma peça de porco e a carne de sol não são o corte bovino, e a peça premium e a congelada entram (a faixa é da chave de equivalência, não da lista)
+    assert not c.passa_no_filtro({"nome": "Picanha Suína Embalagem 400g", "categoria": "Açougue > Carne Suína", "peso_variavel": True}, por_termo["picanha"])
+    assert c.passa_no_filtro({"nome": "Picanha Angus Cong 1Kg", "categoria": "Aves, Carnes e Peixes > Carne Bovina", "peso_variavel": True}, por_termo["picanha"])
+    assert c.passa_no_filtro({"nome": "Contra Filé Bovino Carapreta Congelado 1Kg", "categoria": "Aves, Carnes e Peixes > Carne Bovina", "peso_variavel": True}, por_termo["contra filé"])
+
+
+def teste_bacon_muçarela_e_frango_caipira_da_lista_de_100():
+    """Três lacunas que o teste dos nomes reais por quilo achou em 26/11/2026 nos termos de hoje (e que também valiam para o embalado):
+    o bacon do Apoio nunca entrava (faltava a categoria dele), a grafia "Muçarela" não casava com `queijo mussarela` e o frango caipira cortado, com `frango congelado`."""
+    import copy
+    _, termos = c.carregar_lista()
+    por = {t["termo"]: t for t in termos}
+
+    def passa(termo, nome, categoria="", por_quilo=False, aceitando_peso=False):
+        t = copy.deepcopy(por[termo])
+        t["aceita_peso_variavel"] = aceitando_peso                    # True é o que a lista traz hoje (etapa 5); False mostra o que o termo fazia antes
+        return c.passa_no_filtro({"nome": nome, "categoria": categoria, "peso_variavel": por_quilo}, t)
+
+    apoio = "Açougue > Salsichas e Linguiças"
+    for nome in ("Bacon de Cubos  Adeel 1Kg", "Bacon em fatias 250g Perdigão", "Bacon em fatias 250g Sadia Na Receita", "Bacon Em Fatias Sadia Na Receita 750G"):
+        assert passa("bacon", nome, apoio), f"bacon do Apoio devia entrar: {nome}"
+    for nome in ("Bacon Perdigão 1Kg", "Bacon Inteiro Defumado Sadia 500g", "Bacon Defumado Rezende Manta 1Kg", "Bacon Seara Manta Peca 1Kg"):
+        assert not passa("bacon", nome, apoio, por_quilo=True), f"sem aceitar peso, o bacon por quilo fica fora: {nome}"
+        assert passa("bacon", nome, apoio, por_quilo=True, aceitando_peso=True), f"bacon do Apoio por quilo devia entrar: {nome}"
+        assert c.passa_no_filtro({"nome": nome, "categoria": apoio, "peso_variavel": True}, por["bacon"]), f"a lista de verdade aceita o bacon por quilo: {nome}"
+    assert not passa("bacon", "Linguiça Calabresa Perdigão 800g", apoio) and not passa("bacon", "Bacon Defumado Sadia", "Mercearia > Chips e batatas palha")  # a categoria nova não abre a porta ao resto
+    assert not passa("bacon", "Bacon Defumado Sadia", "Açougue > Peixes")           # só a de salsichas e linguiças do Açougue, não o Açougue inteiro
+    assert passa("bacon", "Bacon Defumado Perdigão Preço por quilo na peça", "Carnes, aves e peixes > Secas, salgadas e defumadas > Bacon", True, True)   # os de antes seguem
+
+    mussarela = por["queijo mussarela"]
+    assert "muçarela" in mussarela["consultas"] and "mussarela" in mussarela["consultas"], "as duas grafias são buscadas: o buscador de cada loja acha uma coisa para cada"
+    for nome in ("Queijo Muçarela Fatiado Itambé 150g", "Muçarela Apreço Fatiada 150g", "MUCARELA ITAMBE 150G-FAT ZERO LACT", "Queijo Muçarela Porto Alegre Fatiado 300g", "Queijo Mussarela Alegrete Recheado C/ Requeijão 1Kg"):
+        assert passa("queijo mussarela", nome), f"deveria entrar: {nome}"
+    for nome in ("Queijo Muçarela Supernosso Peça 1Kg", "Mucarela Nacon Tranc 1Kg", "Queijo Muçarela Palito Sibele 400 G", "Queijo Muçarela Mutumilk Peça 4 Kg"):
+        assert not passa("queijo mussarela", nome, por_quilo=True) and passa("queijo mussarela", nome, por_quilo=True, aceitando_peso=True), nome
+    for nome in ("Queijo Muçarela Vegano de Castanha de Caju Fatiado Vida Veg 150g", "Queijo Vegano Mussarela Vida Veg 150g", "Pizza Supernosso Muçarela Congelada 450g", "Pão de Queijo Forno de Minas Pacote 1kg"):
+        assert not passa("queijo mussarela", nome), f"deveria sair: {nome}"
+
+    for nome in ("Frango Caipira Congelado Nhô Bento Cortado 2Kg", "Frango Caipira Nhô Bento Cortado 2,500 Kg"):
+        assert not passa("frango congelado", nome, por_quilo=True) and passa("frango congelado", nome, por_quilo=True, aceitando_peso=True), nome
+    for nome in ("Frango Defumado Seara Gourmet 1Kg", "Frango Cozido Resfriado E Defumado Sem Miúdos Perdigão 1Kg", "Coxinha De Frango Super Nosso Coquetel 400g", "Pate De Frango Abc (pote Com Aproximadamente 300g)"):
+        assert not passa("frango congelado", nome, por_quilo=True, aceitando_peso=True), f"deveria sair: {nome}"
+    assert passa("frango congelado", "Frango Inteiro Seara Com Miúdos Congelado 2.5Kg", por_quilo=True, aceitando_peso=True)       # o de antes segue
+
+
+def teste_a_lista_de_carnes_e_frios_esta_na_carga_e_nao_repete_termo():
+    """Etapa 5 (26/11/2026): a lista de carnes e queijos a peso entra na carga, depois da equivalência por corte, forma, estado, tempero e faixa (etapa 2).
+    Os dez termos dela vêm no fim da coleta, e nenhum repete um termo da lista de 100 (o termo é a chave da coleta: um repetido derrubaria o outro)."""
+    _, carnes = c.carregar_lista(c.RAIZ / "dados" / "lista_carnes_e_frios.json")
+    _, da_carga = c.carregar_lista_da_carga()
+    assert len(da_carga) == 138 and [t["termo"] for t in da_carga[-len(carnes):]] == [t["termo"] for t in carnes]
+    assert not {t["termo"] for t in carnes} & {t["termo"] for t in c.carregar_lista()[1]}                  # nenhum repete um da lista de 100...
+    assert not {t["termo"] for t in carnes} & {t["termo"] for t in c.carregar_lista(c.LISTA_HORTIFRUTI)[1]}   # ...nem um do hortifrúti
+    # só o coletor abre o arquivo (um nome entre aspas ou a constante); a carga, a API e o coletor do Super ABC usam o que ele entrega pelo caminho único
+    abre = re.compile(r"""["']lista_carnes_e_frios\.json["']|LISTA_CARNES""")
+    leitores = sorted(p.name for p in c.RAIZ.glob("*.py") if abre.search(p.read_text(encoding="utf-8")))
+    assert leitores == ["coletor_vtex.py"], leitores
+    ja_existem = {t["termo"] for t in c.carregar_lista()[1]}
+    assert TERMOS_DE_CARNE_QUE_JA_ESTAO_NA_LISTA_DE_100 <= ja_existem, TERMOS_DE_CARNE_QUE_JA_ESTAO_NA_LISTA_DE_100 - ja_existem
 
 
 def teste_listas_com_termo_repetido_ou_teto_diferente_nao_sobem_para_a_carga():
     import tempfile
     padrao = {"teto_por_termo": 100, "termos": [{"termo": "tomate"}, {"termo": "arroz"}]}
     hortifruti = {"teto_por_termo": 100, "termos": [{"termo": "Tomaté"}]}                    # o mesmo termo, só mudam o acento e a caixa
+    carnes = {"teto_por_termo": 100, "termos": [{"termo": "picanha"}]}
+
+    def recusa(trecho, ja_disse):
+        try:
+            c.carregar_lista_da_carga()
+        except ValueError as erro:
+            assert trecho in str(erro), str(erro)
+        else:
+            raise AssertionError(ja_disse)
+
     with tempfile.TemporaryDirectory() as pasta:
-        a, b = Path(pasta) / "a.json", Path(pasta) / "b.json"
+        a, b, d = Path(pasta) / "a.json", Path(pasta) / "b.json", Path(pasta) / "d.json"
         a.write_text(json.dumps(padrao), encoding="utf-8")
         b.write_text(json.dumps(hortifruti), encoding="utf-8")
-        with mock.patch.object(c, "LISTA_PADRAO", a), mock.patch.object(c, "LISTA_HORTIFRUTI", b):
-            try:
-                c.carregar_lista_da_carga()
-            except ValueError as erro:
-                assert "repetidos" in str(erro)
-            else:
-                raise AssertionError("termo repetido entre as listas devia ser recusado")
+        d.write_text(json.dumps(carnes), encoding="utf-8")
+        with mock.patch.object(c, "LISTA_PADRAO", a), mock.patch.object(c, "LISTA_HORTIFRUTI", b), mock.patch.object(c, "LISTA_CARNES", d):
+            recusa("repetidos", "termo repetido entre as listas devia ser recusado")
             hortifruti.update(termos=[{"termo": "banana"}], teto_por_termo=50)
             b.write_text(json.dumps(hortifruti), encoding="utf-8")
-            try:
-                c.carregar_lista_da_carga()
-            except ValueError as erro:
-                assert "teto" in str(erro)
-            else:
-                raise AssertionError("teto diferente entre as listas devia ser recusado")
+            recusa("teto", "teto diferente entre as listas devia ser recusado")
+            hortifruti.update(teto_por_termo=100)
+            b.write_text(json.dumps(hortifruti), encoding="utf-8")
+            assert [t["termo"] for t in c.carregar_lista_da_carga()[1]] == ["tomate", "arroz", "banana", "picanha"]     # sem conflito, as três vão juntas, nesta ordem
+            carnes.update(termos=[{"termo": "BANANA"}])                                         # a lista de carnes repete um termo do hortifrúti
+            d.write_text(json.dumps(carnes), encoding="utf-8")
+            recusa("repetidos", "termo da lista de carnes repetido do hortifrúti devia ser recusado")
+            carnes.update(termos=[{"termo": "arroz"}])                                          # ...ou da lista de produtos
+            d.write_text(json.dumps(carnes), encoding="utf-8")
+            recusa("repetidos", "termo da lista de carnes repetido da lista de produtos devia ser recusado")
+            carnes.update(termos=[{"termo": "picanha"}], teto_por_termo=80)
+            d.write_text(json.dumps(carnes), encoding="utf-8")
+            recusa("teto", "teto diferente na lista de carnes devia ser recusado")
 
 
 def teste_a_linha_de_comando_usa_a_lista_da_carga_e_aceita_uma_so():

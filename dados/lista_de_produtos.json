@@ -156,10 +156,6 @@
    ],
    "consultas": [
     "sal"
-   ],
-   "consultas_robo": [
-    "sal refinado",
-    "sal grosso"
    ]
   },
   {
@@ -884,21 +880,26 @@
   {
    "termo": "queijo mussarela",
    "grupo": "Laticínios e frios",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
-    "^queijo(?=.*mussarela)|^mussarela"
+    "^queijo(?=.*(?:mussarela|mucarela))|^(?:mussarela|mucarela)"
    ],
-   "nome_exclui": [],
+   "nome_exclui": [
+    "vegano|castanha"
+   ],
    "categorias": [],
    "categorias_proibidas": [
     "cabelo|cuidado com|corpo|higiene|beleza|perfum|automotiv|motor|racao|animais|utensilio|vestuario|calcado|brinquedo|papelaria|farmacia|suplement|bomboniere|embalagens|descartav|limpeza|para casa|para cozinha|para banheiro|para roupas"
    ],
    "consultas": [
-    "mussarela"
+    "mussarela",
+    "muçarela"
    ]
   },
   {
    "termo": "queijo prato",
    "grupo": "Laticínios e frios",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
     "^queijo(?=.*\\bprato\\b)"
    ],
@@ -914,6 +915,7 @@
   {
    "termo": "presunto",
    "grupo": "Laticínios e frios",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
     "^presunto"
    ],
@@ -948,8 +950,9 @@
   {
    "termo": "frango congelado",
    "grupo": "Carnes e congelados",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
-    "^(frango (inteiro|a passarinho|em pedacos|congelado)|coxa|sobrecoxa|asa|meio da asa|coxinha da asa|passarinho|figado de frango|moela)"
+    "^(frango (inteiro|a passarinho|em pedacos|congelado|caipira)|coxa|sobrecoxa|asa|meio da asa|coxinha da asa|passarinho|figado de frango|moela)"
    ],
    "nome_exclui": [
     "empanad|nugget|steak|hamburguer|mortadela|salsicha|linguica|torta|pizza|folhado|pao|caldo|tempero|molho|salgad|lasanha|recheado|bolinho"
@@ -965,6 +968,7 @@
   {
    "termo": "peito de frango",
    "grupo": "Carnes e congelados",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
     "^(file|filezinho|peito|file de peito|peito de frango)(?=.*(peito|frango))"
    ],
@@ -982,6 +986,7 @@
   {
    "termo": "carne moída",
    "grupo": "Carnes e congelados",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
     "^carne (bovina |suina )?moida"
    ],
@@ -999,6 +1004,7 @@
   {
    "termo": "linguiça",
    "grupo": "Carnes e congelados",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
     "^linguica"
    ],
@@ -1058,13 +1064,15 @@
   {
    "termo": "bacon",
    "grupo": "Carnes e congelados",
+   "aceita_peso_variavel": true,
    "nome_inclui": [
     "^bacon"
    ],
    "nome_exclui": [],
    "categorias": [
     "^carnes,\\ aves\\ e\\ peixes\\ >\\ secas,\\ salgadas\\ e\\ defumadas\\ >\\ bacon(?: > |$)",
-    "^aves,\\ carnes\\ e\\ peixes\\ >\\ salsichas,\\ linguicas\\ e\\ embutidos(?: > |$)"
+    "^aves,\\ carnes\\ e\\ peixes\\ >\\ salsichas,\\ linguicas\\ e\\ embutidos(?: > |$)",
+    "^acougue\\ >\\ salsichas\\ e\\ linguicas(?: > |$)"
    ],
    "categorias_proibidas": [
     "cabelo|cuidado com|corpo|higiene|beleza|perfum|automotiv|motor|racao|animais|utensilio|vestuario|calcado|brinquedo|papelaria|farmacia|suplement|bomboniere|embalagens|descartav|limpeza|para casa|para cozinha|para banheiro|para roupas"
@@ -1248,10 +1256,6 @@
    "consultas": [
     "lava roupas em pó",
     "sabão em pó"
-   ],
-   "consultas_robo": [
-    "sabão em pó",
-    "lava roupas pó"
    ]
   },
   {
@@ -1269,10 +1273,6 @@
    ],
    "consultas": [
     "líquido"
-   ],
-   "consultas_robo": [
-    "sabão líquido",
-    "lava roupas líquido"
    ]
   },
   {
@@ -1290,9 +1290,6 @@
    ],
    "consultas": [
     "sabão em barra"
-   ],
-   "consultas_robo": [
-    "sabão barra"
    ]
   },
   {
@@ -1445,9 +1442,6 @@
    ],
    "consultas": [
     "álcool"
-   ],
-   "consultas_robo": [
-    "álcool líquido"
    ]
   },
   {
@@ -1598,9 +1592,6 @@
    ],
    "consultas": [
     "escova"
-   ],
-   "consultas_robo": [
-    "escova dental"
    ]
   },
   {
@@ -1819,9 +1810,6 @@
    "categorias": [],
    "consultas": [
     "ração para gatos"
-   ],
-   "consultas_robo": [
-    "ração gatos"
    ]
   },
   {

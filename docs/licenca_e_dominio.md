@@ -1,6 +1,6 @@
 # Licença e domínio próprio
 
-Duas decisões que são do dono do projeto (dúvidas de 24/11/2026). A da **licença está tomada: sem licença**. A do **domínio segue aberta**, junto com a escolha de um **novo nome** para o site (veja abaixo). Esta página explica cada uma em linguagem simples e diz o que se sabe; o que foi apurado vem da documentação do GitHub, do `choosealicense.com`, da lei e do Registro.br, lidos em 24/11/2026.
+Duas decisões que são do dono do projeto (dúvidas de 24/11/2026). A da **licença está tomada: sem licença**. A do **nome e do domínio também: Econolista, `econolista.com.br`, registrado em 27/11/2026** (o que se apurou e como ligar está em [`nome_e_dominio.md`](nome_e_dominio.md); a seção abaixo ficou como registro das opções que se avaliaram). Esta página explica cada uma em linguagem simples e diz o que se sabe; o que foi apurado vem da documentação do GitHub, do `choosealicense.com`, da lei e do Registro.br, lidos em 24/11/2026.
 
 ## Licença do código
 
@@ -22,13 +22,13 @@ Duas decisões que são do dono do projeto (dúvidas de 24/11/2026). A da **lice
 
 **O que a licença não cobre.** Só o **código**. Não cobre os **preços** coletados dos supermercados nem as **marcas** deles, e não dá permissão de nada que os mercados proíbam nos termos de uso dos sites deles (**esses termos não foram lidos neste projeto**: vale ler antes de divulgar muito).
 
-**Recomendação.** **Não fazer nada agora.** Abrir depois é fácil; fechar depois não, porque quem já copiou o código sob uma licença aberta continua com o direito de usar essa cópia. A pergunta que decide é: *há plano de ganhar dinheiro com o Supermatch (anúncio, parceria, assinatura)?* Se sim, ficar sem licença (ou PolyForm). Se a ideia é que outras pessoas possam reaproveitar o código, a MIT é a mais simples e comum.
+**Recomendação.** **Não fazer nada agora.** Abrir depois é fácil; fechar depois não, porque quem já copiou o código sob uma licença aberta continua com o direito de usar essa cópia. A pergunta que decide é: *há plano de ganhar dinheiro com a Econolista (anúncio, parceria, assinatura)?* Se sim, ficar sem licença (ou PolyForm). Se a ideia é que outras pessoas possam reaproveitar o código, a MIT é a mais simples e comum.
 
 **Como adicionar, quando decidir.** No GitHub, na página do repositório: **Add file > Create new file**, nome `LICENSE`; o GitHub oferece modelos prontos ("Choose a license template"). O GitHub passa a mostrar a licença no topo da página.
 
 ## Domínio próprio
 
-**O que é.** Um endereço registrado **em seu nome**, como `supermatch.com.br`, que passa a ser o **link real do site**. Hoje o link é um endereço que o Netlify sorteou (`spontaneous-hamster-cd3133.netlify.app`).
+**O que é.** Um endereço registrado **em seu nome**, como `econolista.com.br`, que passa a ser o **link real do site**. Até 30/11/2026 o link era um endereço que o Netlify sorteou (`spontaneous-hamster-cd3133.netlify.app`, que segue funcionando).
 
 **Por que ter antes de divulgar.** O endereço que se divulga (WhatsApp, grupos, redes) fica gravado nas conversas das pessoas. Com um domínio próprio, **trocar de hospedagem depois não muda o link**: só se muda para onde o domínio aponta. Sem ele, sair do Netlify obriga a divulgar um link novo e a trocar as tags de prévia do repositório. (Veja [`netlify.md`](netlify.md): os créditos do plano gratuito do Netlify são a razão mais provável para uma troca.)
 
@@ -56,17 +56,13 @@ Duas decisões que são do dono do projeto (dúvidas de 24/11/2026). A da **lice
 
 ## Nome do site
 
-O nome atual, **Supermatch**, soa estrangeiro, e os dois domínios principais (`supermatch.com` e `supermatch.com.br`) **já são de outras pessoas** (conferido em 24/11/2026). O dono quer um nome brasileiro, fácil e ligado ao tema (comparar preços de supermercado). Antes de escolher:
-
-- **Domínio:** o nome precisa ter o `.com.br` livre (conferir no Registro.br; a disponibilidade muda de um dia para o outro: registrar logo ao decidir). Registrar também o `.com`, se estiver livre e barato, evita que outra pessoa fique com ele.
-- **Marca:** domínio livre **não** quer dizer marca livre. Como o dono pretende ganhar dinheiro com o site, vale pesquisar o nome no **INPI** (busca de marcas, no site do INPI) e, se estiver livre, **registrar a marca** (o pedido tem taxa: conferir no site do INPI). Também conferir o nome no Instagram, no Google e nas lojas de aplicativos.
-- **Teste de boca:** dizer em voz alta "abre o ___", "olha o ___ que achei" e escrever o nome de ouvido; se alguém errar a grafia, o nome é difícil.
-- O que muda no repositório com o nome novo (eu faço, num PR só, para gastar uma única publicação do Netlify): o título e os textos do site, o aviso de privacidade, as tags de prévia e a imagem `site/og.png`, o assunto do e-mail de privacidade, os documentos e os testes que citam o nome. O endereço da API (`supermatch-api.onrender.com`) e o nome do repositório são internos e podem continuar como estão.
+**Decidido em 27/11/2026: Econolista** (antes, "Supermatch", que soava estrangeiro e cujos domínios `supermatch.com` e `supermatch.com.br` já eram de outras pessoas). O domínio `econolista.com.br` foi registrado no mesmo dia, ligado ao Netlify em 30/11/2026, e a troca do nome no site, nas tags de prévia e na documentação foi publicada junto (PR #83). O que se apurou antes de registrar, o que mudou no repositório, como ligar o domínio e o que falta fazer (marca no INPI, redes, e-mail do domínio) está em [`nome_e_dominio.md`](nome_e_dominio.md).
 
 ## O que falta decidir
 
-| Decisão | Opções | Quem |
-|---|---|---|
-| Licença | **decidido: sem licença** (24/11/2026) | dono |
-| Nome do site | escolher o nome novo (o atual, "Supermatch", soa estrangeiro e `supermatch.com` e `supermatch.com.br` já têm dono) | dono; depois eu troco o nome no site, nos textos, nas tags de prévia e na documentação |
-| Domínio | registrar o `.com.br` do nome novo (em CPF ou CNPJ) | dono; depois eu ligo no Netlify e troco as 3 tags |
+| Decisão | Situação |
+|---|---|
+| Licença | **decidido: sem licença** (24/11/2026) |
+| Nome do site | **decidido: Econolista** (27/11/2026) |
+| Domínio | **decidido e registrado: `econolista.com.br`** (27/11/2026; ligado ao site em 30/11/2026) |
+| Marca no INPI, redes sociais e e-mail do domínio | em aberto, do dono: veja o fim de [`nome_e_dominio.md`](nome_e_dominio.md) |

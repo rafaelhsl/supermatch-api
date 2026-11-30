@@ -128,6 +128,21 @@ def teste_o_teto_conta_a_parte():
     assert b.ocultos_so_citam == 0 and b.ocultos_pelo_limite == 7
 
 
+def teste_mucarela_e_mussarela_sao_a_mesma_palavra_na_busca():
+    """Nos mercados o queijo vem escrito dos dois jeitos (35 nomes "Muçarela" e 68 "Mussarela" em 26/11/2026)."""
+    catalogo = busca.indexar([
+        produto("Queijo Muçarela Fatiado Itambé 150g", "queijo mussarela", "Supernosso"), produto("Queijo Mussarela Cristaulat Peça 1Kg", "queijo mussarela", "Apoio Entrega"),
+        produto("Mucarela Nacon Tranc 1Kg", "queijo mussarela", "Supernosso"), produto("Muçarela Apreço Fatiada 150g", "queijo mussarela", "Apoio Entrega"),
+        produto("Pizza Mussarela Sadia 460g", "pizza"),
+    ])
+    todos = {"Queijo Muçarela Fatiado Itambé 150g", "Queijo Mussarela Cristaulat Peça 1Kg", "Mucarela Nacon Tranc 1Kg", "Muçarela Apreço Fatiada 150g"}
+    for digitado in ("mussarela", "muçarela", "mucarela", "MUÇARELA", "queijo muçarela", "queijo mussarela"):
+        assert set(nomes(busca.buscar_detalhado(catalogo, digitado).produtos)) >= (todos if "queijo" not in digitado else todos - {"Mucarela Nacon Tranc 1Kg", "Muçarela Apreço Fatiada 150g"}), digitado
+    assert nomes(busca.buscar_detalhado(catalogo, "mussarela").produtos) == nomes(busca.buscar_detalhado(catalogo, "muçarela").produtos)
+    # "Mussarela" de outro produto (a pizza) segue sendo outra coisa: a grafia só junta as duas escritas, não as palavras
+    assert "Pizza Mussarela Sadia 460g" not in nomes(busca.buscar_detalhado(catalogo, "queijo muçarela").produtos)
+
+
 def teste_maizena_e_maisena_sao_a_mesma_palavra_na_busca():
     """Nos mercados a mesma marca vem escrita dos dois jeitos (16 nomes "Maizena" e 5 "Maisena" no catálogo de 12/11/2026)."""
     catalogo = busca.indexar([
@@ -429,6 +444,49 @@ def teste_hortifruti_com_ean_diferente_so_junta_com_a_mesma_chave():
         hf("Banana Prata Quilo", mercado="Supernosso", preco=7.99, ean="2000000000131") | {"chave_equivalencia": None},     # um é hortifrúti e o outro não
     ]])
     assert len(sem_chave) == 2
+
+
+# ============================== cortes de carne e queijos a peso também só juntam com a mesma chave ==============================
+
+def sem_chave(*produtos):
+    return [{k: v for k, v in p.items() if k != "chave_equivalencia"} for p in produtos]
+
+
+def teste_corte_premium_nao_junta_com_o_comum_mesmo_com_nome_parecido():
+    # decisão de 26/11/2026: premium e congelado nunca disputam o "mais barato" com o comum e o fresco
+    premium = hf("Picanha Bassi Resfriada 1Kg", mercado="Supernosso", preco=144.99)
+    comum = hf("Picanha A Resfriada 1Kg", mercado="Apoio Entrega", preco=69.99)
+    assert len(comp.cruzar_multiplos_produtos([sem_chave(premium, comum)])) == 1           # sem a chave, o nome parecido os juntaria (prova de que a trava vale)
+    grupos = comp.cruzar_multiplos_produtos([[premium, comum]])
+    assert len(grupos) == 2 and all(len(g["opcoes_de_compra"]) == 1 for g in grupos)
+    congelado = hf("Picanha Angus Cong 1Kg", mercado="Supernosso", preco=259.99)
+    fatiada = hf("Picanha Fatiada 1Kg", mercado="Apoio Entrega", preco=45.99)
+    assert len(comp.cruzar_multiplos_produtos([[congelado, fatiada]])) == 2
+
+
+def teste_queijo_minas_light_ou_de_outro_tipo_nao_junta_com_o_padrao():
+    padrao = hf("Queijo Minas Padrão 500g", mercado="Apoio Entrega", preco=40.0)
+    light = hf("Queijo Minas Padrão Light 500g", mercado="Supernosso", preco=50.0)
+    assert len(comp.cruzar_multiplos_produtos([sem_chave(padrao, light)])) == 1
+    assert len(comp.cruzar_multiplos_produtos([[padrao, light]])) == 2
+    assert len(comp.cruzar_multiplos_produtos([[padrao, hf("Queijo Minas Frescal 500g", mercado="Supernosso", preco=30.0)]])) == 2
+
+
+def teste_corte_da_mesma_chave_continua_juntando_pelo_nome():
+    grupos = comp.cruzar_multiplos_produtos([[
+        hf("Picanha A Resfriada 1Kg", mercado="Apoio Entrega", preco=89.99),
+        hf("Picanha A Resfriada 1Kg", mercado="Supernosso", preco=69.99),
+        hf("Picanha A Resfriada 1Kg", mercado="Atacadao", preco=79.9),
+    ]])
+    assert len(grupos) == 1 and len(grupos[0]["opcoes_de_compra"]) == 3 and "Supernosso" in grupos[0]["vencedor_preco_baixo"]
+
+
+def teste_corte_nao_junta_com_quem_nao_e_o_corte():
+    grupos = comp.cruzar_multiplos_produtos([[
+        hf("Alcatra Peça 1Kg", mercado="Apoio Entrega", preco=55.0),
+        hf("Alcatra Suína Peça 1Kg", mercado="Supernosso", preco=25.0),                          # a mesma peça de porco: sem chave
+    ]])
+    assert len(grupos) == 2
 
 
 def teste_produto_comum_nao_depende_da_chave():

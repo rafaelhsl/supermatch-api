@@ -46,7 +46,7 @@ Uma visita nova baixa cerca de **143 KB em 4 requisições** (medido em 24/11/20
 
 O **Observability** mostra os pedidos ao site de uma **janela de 1 dia no plano gratuito e no Personal** (7 dias no Pro, 30 no Enterprise): URL com parâmetros, caminho, região, código de resposta e latência, e o IP do cliente quando o pedido passa por um proxy confiável. Foi o que o dono viu em 24/11/2026 (só as últimas 24 horas). Atenção: **o Personal (US$ 9) não mostra mais que o gratuito**; só o Pro (a partir de US$ 20) e o Enterprise. Isso é o que o dono **enxerga**; quanto tempo o Netlify guarda por conta própria é regra dele (política de privacidade). O aviso do site fala só em "registros técnicos de acesso, como o endereço IP", sem prometer prazo ([`privacidade.md`](privacidade.md)).
 
-O Netlify também oferece uma medição de visitas "sem cookies e sem JavaScript" (Web Analytics, lida nos logs do servidor): conta **IPs distintos por dia** e, no gratuito, a janela de histórico é de 1 dia (tabela de planos da documentação). Não foi ativada: a medição do Supermatch é a própria soma por dia, sem IP ([`uso_do_site.md`](uso_do_site.md)).
+O Netlify também oferece uma medição de visitas "sem cookies e sem JavaScript" (Web Analytics, lida nos logs do servidor): conta **IPs distintos por dia** e, no gratuito, a janela de histórico é de 1 dia (tabela de planos da documentação). Não foi ativada: a medição da Econolista é a própria soma por dia, sem IP ([`uso_do_site.md`](uso_do_site.md)).
 
 ## Se um dia for preciso sair do Netlify
 

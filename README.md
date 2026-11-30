@@ -1,8 +1,8 @@
-# Supermatch
+# Econolista
 
-**Onde a sua compra sai mais barata?** O Supermatch compara a sua lista de compras em quatro supermercados com compra online e entrega em Belo Horizonte e região metropolitana: **Atacadão, Supernosso, Super ABC e Apoio Entrega**.
+**Onde a sua compra sai mais barata?** A Econolista compara a sua lista de compras em quatro supermercados com compra online e entrega em Belo Horizonte e região metropolitana: **Atacadão, Supernosso, Super ABC e Apoio Entrega**.
 
-**Site:** <https://spontaneous-hamster-cd3133.netlify.app/> · [![Testes](https://github.com/rafaelhsl/supermatch-api/actions/workflows/testes.yml/badge.svg)](https://github.com/rafaelhsl/supermatch-api/actions/workflows/testes.yml)
+**Site:** <https://econolista.com.br/> · [![Testes](https://github.com/rafaelhsl/supermatch-api/actions/workflows/testes.yml/badge.svg)](https://github.com/rafaelhsl/supermatch-api/actions/workflows/testes.yml)
 
 A pessoa informa o CEP, busca os produtos, monta a lista e vê **o total em cada mercado**, quais itens cada um não tem e onde a compra fica mais barata.
 
@@ -14,20 +14,21 @@ A pessoa informa o CEP, busca os produtos, monta a lista e vê **o total em cada
 - **Selo "caiu X% em 7 dias"** a partir do histórico de preços, e **aviso de preço velho** quando uma coleta não veio.
 - **Só os mercados que entregam na cidade** da pessoa; avisa quando entregam só em parte dela.
 - **Privacidade:** sem cadastro, anúncios nem rastreadores; as fontes são hospedadas no próprio site. O uso é medido só em somas por dia, sem identificar ninguém ([`docs/uso_do_site.md`](docs/uso_do_site.md)). Veja [`docs/privacidade.md`](docs/privacidade.md).
+- **Nome e domínio:** Econolista, `econolista.com.br` (registrado em 27/11/2026). Veja [`docs/nome_e_dominio.md`](docs/nome_e_dominio.md).
 
 ## Como funciona
 
 ```
 Apoio, Atacadão, Supernosso (API pública de catálogo)  ─┐
                                                          ├─►  carga diária  ─►  Supabase  ─►  API (FastAPI)  ─►  site
-Super ABC (sem API: robô com navegador, Playwright)    ─┘   (GitHub Actions,   (produtos +    (Render)         (Netlify,
+Super ABC (API pública da loja, VIP Commerce)          ─┘   (GitHub Actions,   (produtos +    (Render)         (Netlify,
                                                              07:30 de Brasília)  histórico)                      1 arquivo HTML)
 ```
 
-- **Coleta** ([`coletor_vtex.py`](coletor_vtex.py), [`Scraper_SuperABC.py`](Scraper_SuperABC.py)): 128 termos (100 de prateleira e 28 de hortifrúti), até 100 produtos por termo e mercado, cerca de 8 mil produtos por dia. Falha de um mercado não apaga os dados dele: ficam os do dia anterior ([`docs/carga_diaria.md`](docs/carga_diaria.md), [`docs/robos.md`](docs/robos.md)).
+- **Coleta** ([`coletor_vtex.py`](coletor_vtex.py) e [`coletor_vip.py`](coletor_vip.py), o do Super ABC): 138 termos (100 de prateleira, 28 de hortifrúti e 10 de carnes e queijos a peso), até 100 produtos por termo e mercado, cerca de 8 mil produtos por dia. Falha de um mercado não apaga os dados dele: ficam os do dia anterior ([`docs/carga_diaria.md`](docs/carga_diaria.md), [`docs/robos.md`](docs/robos.md)).
 - **Banco** (Supabase): a foto do dia (`produtos`), o histórico de preços desde 04/11/2026 e as somas diárias da medição de uso (`uso_diario`) ([`docs/banco_de_dados.md`](docs/banco_de_dados.md), [`docs/historico_de_precos.md`](docs/historico_de_precos.md), [`docs/uso_do_site.md`](docs/uso_do_site.md)).
 - **API** ([`api_supabase.py`](api_supabase.py)): busca no catálogo em memória, agrupa o mesmo produto de mercados diferentes ([`Comparador_inteligente.py`](Comparador_inteligente.py)) e calcula as famílias de equivalência ([`equivalencia.py`](equivalencia.py)). `GET /comparar?cep=&item=`, `GET /historico?chaves=` e `GET /saude`.
-- **Site** ([`site/index.html`](site/index.html)): um arquivo só, sem biblioteca e sem etapa de montagem. As regras do navegador estão em blocos puros, testados em Node ([`docs/site.md`](docs/site.md)). A publicação no Netlify gasta créditos a cada mudança no site: [`docs/netlify.md`](docs/netlify.md). Licença do código e domínio próprio (decisões abertas do dono): [`docs/licenca_e_dominio.md`](docs/licenca_e_dominio.md).
+- **Site** ([`site/index.html`](site/index.html)): um arquivo só, sem biblioteca e sem etapa de montagem. As regras do navegador estão em blocos puros, testados em Node ([`docs/site.md`](docs/site.md)). A publicação no Netlify gasta créditos a cada mudança no site: [`docs/netlify.md`](docs/netlify.md). Licença do código (decidido: sem licença) e domínio próprio: [`docs/licenca_e_dominio.md`](docs/licenca_e_dominio.md); nome e domínio: [`docs/nome_e_dominio.md`](docs/nome_e_dominio.md).
 
 ## Rodando os testes
 
