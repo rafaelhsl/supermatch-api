@@ -46,7 +46,7 @@ A contagem **começa no momento em que o SQL existe** no Supabase. Por isso a or
 2. **O site novo publicado no Netlify.** Abra o site, clique em "Privacidade e seus dados" no rodapé e confira que existe a seção **"O que medimos"**. Se o deploy ficou "Skipped" (créditos do Netlify, [`netlify.md`](netlify.md)), dispare *Trigger deploy*. Enquanto o site antigo estiver no ar, ele chama `/saude` sem `origem` (nenhuma `abertura` é contada) e renova a lista sem `origem=lista` (cada renovação conta como `busca`), e o aviso público ainda não fala de medição.
 3. **Só então rodar o SQL** (próxima seção).
 
-Anote aqui a data em que ligou (os números só valem a partir dela): **ligada em ___/___/2026**. (Preencher ao ligar.)
+Anote aqui a data em que ligou (os números só valem a partir dela): **ligada em 30/11/2026** (API e site publicados nesse dia, com o SQL já rodado; as primeiras somas foram conferidas no Supabase em 01/12/2026: `abertura` e `busca` de 30/11 e `atualizacao_da_lista` de 01/12). Os números dos primeiros dias incluem os testes de quem mantém o projeto.
 
 ## Para ligar (uma vez)
 

@@ -8,10 +8,22 @@
       "texto": "O token do GitHub que o cron-job.org usa para disparar a carga diária vence em **13/11/2027**. Sem ele, a carga das 07:30 deixa de rodar (a reserva do GitHub ainda carrega, só que no fim do dia).\n\n**Renovar:**\n1. GitHub → foto → Settings → Developer settings → Personal access tokens → Fine-grained tokens → abra o token \"cron-job.org: carga Supermatch\" → **Regenerate token** (mesmas permissões: só este repositório, Actions: Read and write). Copie o valor novo; ele só aparece uma vez. **Não cole o token em conversa nenhuma.**\n2. cron-job.org → a tarefa \"Supermatch: carga diária\" → Advanced → troque o valor do header `Authorization` (`Bearer ` e o token novo).\n3. **Aproveite para trocar o header `X-GitHub-Api-Version` por uma versão mais nova**: o GitHub avisa que a `2022-11-28` deixa de funcionar em **10/03/2028**.\n4. Teste com o corpo `{\"ref\":\"main\",\"inputs\":{\"mercados\":\"Supernosso\",\"gravar\":\"nao\"}}` (resposta 204) e volte ao corpo `{\"ref\":\"main\"}`.\n5. **Acrescente os próximos lembretes** em `dados/lembretes.json` (a nova data de vencimento menos 30 dias e menos 7 dias) e feche esta issue.\n\nO passo a passo completo está em `docs/carga_diaria.md` (\"Renovar o token\")."
     },
     {
+      "quando": "2027-10-28",
+      "vence": "2027-11-27",
+      "titulo": "Renovar o domínio econolista.com.br no Registro.br (vence em 27/11/2027)",
+      "texto": "O domínio **econolista.com.br** vence em **27/11/2027**. **Renovar:**\n1. Entre em registro.br e abra **Meus domínios** → `econolista.com.br` → **Renovar** (Pix, cartão ou boleto; a anuidade é cobrada por ano e dá para pagar vários de uma vez). Se preferir, ligue a **renovação automática** no mesmo lugar.\n2. Confira que a nova data de vencimento apareceu no painel.\n3. **Acrescente os próximos lembretes** em `dados/lembretes.json` (a nova data de vencimento menos 30 dias e menos 7 dias) e feche esta issue.\n\nSe a anuidade não for paga, o Registro.br cancela o domínio e o nome volta a ficar livre para qualquer pessoa registrar: o site sai do ar e o nome pode ser perdido. Detalhes em `docs/nome_e_dominio.md`."
+    },
+    {
       "quando": "2027-11-06",
       "vence": "2027-11-13",
       "titulo": "Última chamada: o token do cron-job.org vence em 7 dias (13/11/2027)",
       "texto": "Faltam **7 dias** para o token do cron-job.org vencer (13/11/2027). Se a issue \"Renovar o token do cron-job.org\" ainda está aberta, renove hoje: `docs/carga_diaria.md`, \"Renovar o token\". Se já renovou, **acrescente os próximos lembretes** em `dados/lembretes.json` e feche as duas issues."
+    },
+    {
+      "quando": "2027-11-20",
+      "vence": "2027-11-27",
+      "titulo": "Última chamada: o domínio econolista.com.br vence em 7 dias (27/11/2027)",
+      "texto": "Faltam **7 dias** para o domínio **econolista.com.br** vencer (27/11/2027). Se a issue \"Renovar o domínio econolista.com.br\" ainda está aberta, renove hoje. **Renovar:**\n1. Entre em registro.br e abra **Meus domínios** → `econolista.com.br` → **Renovar** (Pix, cartão ou boleto; a anuidade é cobrada por ano e dá para pagar vários de uma vez). Se preferir, ligue a **renovação automática** no mesmo lugar.\n2. Confira que a nova data de vencimento apareceu no painel.\n3. **Acrescente os próximos lembretes** em `dados/lembretes.json` (a nova data de vencimento menos 30 dias e menos 7 dias) e feche esta issue.\n\nSe a anuidade não for paga, o Registro.br cancela o domínio e o nome volta a ficar livre para qualquer pessoa registrar: o site sai do ar e o nome pode ser perdido. Detalhes em `docs/nome_e_dominio.md`."
     },
     {
       "quando": "2028-02-10",

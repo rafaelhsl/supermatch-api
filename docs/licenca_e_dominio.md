@@ -65,4 +65,5 @@ Duas decisões que são do dono do projeto (dúvidas de 24/11/2026). A da **lice
 | Licença | **decidido: sem licença** (24/11/2026) |
 | Nome do site | **decidido: Econolista** (27/11/2026) |
 | Domínio | **decidido e registrado: `econolista.com.br`** (27/11/2026; ligado ao site em 30/11/2026) |
-| Marca no INPI, redes sociais e e-mail do domínio | em aberto, do dono: veja o fim de [`nome_e_dominio.md`](nome_e_dominio.md) |
+| Marca no INPI | **decidido em 01/12/2026: não depositar por enquanto** (custo); reavaliar com tração ou monetização: veja [`nome_e_dominio.md`](nome_e_dominio.md) |
+| Redes sociais e e-mail do domínio | em aberto, do dono: veja o fim de [`nome_e_dominio.md`](nome_e_dominio.md) |
