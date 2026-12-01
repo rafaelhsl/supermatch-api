@@ -151,9 +151,10 @@ for item, esperado in rotulos.items():
     r = eq.equivalencia(item[0], unidade=item[1])
     confere(r is not None and r.rotulo == esperado, f"rótulo de {item[0]}: {r.rotulo if r else None!r} (esperado {esperado!r})")
 
-# ============================== a família está na lista, no fim, e as 57 anteriores não mudaram ==============================
-confere(eq.FAMILIAS[-2].id == "hortifruti" and eq.FAMILIAS[-2].titulo == "frutas, verduras e legumes" and eq.FAMILIAS[-2].usa_unidade, "a família do hortifrúti é a penúltima e pede a unidade")
-confere(len(eq.FAMILIAS) == 59 and [f.id for f in eq.FAMILIAS if f.usa_unidade] == ["hortifruti", "carnes_a_peso"], f"famílias: {len(eq.FAMILIAS)}; só o hortifrúti e os cortes a peso pedem a unidade")
+# ============================== a família está na lista, depois das 57 originais, que não mudaram ==============================
+ids = [f.id for f in eq.FAMILIAS]
+confere(eq.FAMILIAS[ids.index("hortifruti")].titulo == "frutas, verduras e legumes" and eq.FAMILIAS[ids.index("hortifruti")].usa_unidade and ids.index("hortifruti") == 57, "a família do hortifrúti vem depois das 57 anteriores e pede a unidade")
+confere(len(eq.FAMILIAS) == 65 and [f.id for f in eq.FAMILIAS if f.usa_unidade] == ["hortifruti", "carnes_a_peso", "presunto", "queijo_mussarela", "queijo_prato", "bacon", "carne_moida", "frango"], f"famílias: {len(eq.FAMILIAS)}; só o hortifrúti, os cortes a peso e as seis de frios e aves pedem a unidade: {[f.id for f in eq.FAMILIAS if f.usa_unidade]}")
 confere("frutas, verduras e legumes" in eq.familias_equivalentes(), "a lista de famílias que o site mostra traz o hortifrúti")
 
 if erros:

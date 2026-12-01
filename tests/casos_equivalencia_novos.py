@@ -130,6 +130,13 @@ CASOS = {
         # ---- cortes de carne e queijos a peso (sem a unidade, só o embalado de peso fixo; os casos por quilo estão em tests/test_equivalencia_carnes.py)
         ["Queijo Minas Padrão Itambé Fatiado 150g", "QUEIJO MINAS PADRÃO FATIADO 150G", "Queijo Minas Padrao President 150g Fat"],
         ["Queijo Parmesão Galbani 180g", "Queijo Parmesão Président Cilindro 180g", "Queijo Parmesão Fracionado Itambé 180g"],
+        # ---- presunto, queijos mussarela e prato, bacon, carne moída e frango (sem a unidade, só o embalado; os casos por quilo estão em tests/test_equivalencia_frios.py)
+        ["Presunto cozido fatiado Perdigão 200g", "Presunto Cozido Perdigão Fatiado 200g", "Presunto cozido fatiado Sadia Soltíssimo 200g"],
+        ["Queijo Mussarela Fatiado Itambé 150g", "Queijo Muçarela Fatiado Porto Alegre 150 G", "Muçarela Apreço Fatiada 150g"],
+        ["Queijo Prato Fatiado Président 150g", "Queijo Prato President 150g Fatiada", "Queijo Prato Itambé Fatiado 150g"],
+        ["Bacon em fatias 250g Perdigão", "Bacon Defumado Fatiado 250g Perdigão", "Bacon Perdigão Defumado e Fatiado 250g"],
+        ["Carne Bovina Moída Friboi Congelada 500g", "Carne Moída Tudbom Congelada 500g"],
+        ["Coxa de Frango Sadia Congelada 1kg", "Coxa de Frango Seara Congelada IQF 1Kg", "Coxa Frango Bandeja Sadia 1Kg"],
     ],
     "separam": [
         ("Leite UHT Integral Itambé Caixa com Tampa 1l", "Leite UHT Desnatado Itambé Caixa com Tampa 1l"),

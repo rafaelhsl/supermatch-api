@@ -489,6 +489,25 @@ def teste_corte_nao_junta_com_quem_nao_e_o_corte():
     assert len(grupos) == 2
 
 
+def teste_frios_e_aves_tambem_so_juntam_com_a_mesma_chave():
+    """Presunto, queijos mussarela e prato, bacon, carne moída e frango: o nome parecido (marca igual, mesmo peso) não basta, a forma, o estado e o tipo mudam o preço do quilo."""
+    pares = [
+        (hf("Queijo Mussarela Paranaiba Peça 1Kg", mercado="Supernosso", preco=76.99), hf("Queijo Mussarela Paranaiba Palito 1Kg", mercado="Apoio Entrega", preco=80.0)),
+        (hf("Presunto Cozido Sadia Peça 1Kg", mercado="Apoio Entrega", preco=28.99), hf("Presunto Cozido Sadia Defumado Peça 1Kg", mercado="Atacadao", preco=30.99)),
+        (hf("Bacon Perdigão Fatiado 250g", mercado="Apoio Entrega", preco=15.99, unidade="un"), hf("Bacon Perdigão Cubos 250g", mercado="Atacadao", preco=16.5, unidade="un")),
+        (hf("Filé De Peito De Frango Sadia 1Kg", mercado="Apoio Entrega", preco=20.99), hf("Filezinho De Peito De Frango Sadia 1Kg", mercado="Supernosso", preco=22.0)),
+        (hf("Coxa De Frango Sadia 1Kg", mercado="Apoio Entrega", preco=12.99), hf("Coxa De Frango Sadia Temperada 1Kg", mercado="Supernosso", preco=18.0)),
+        (hf("Queijo Prato Fatiado Président 150g", mercado="Apoio Entrega", preco=9.99, unidade="un"), hf("Queijo Prato Maturado Président 150g", mercado="Supernosso", preco=11.99, unidade="un")),
+        (hf("Carne Moída Tudbom 500g", mercado="Apoio Entrega", preco=16.99, unidade="un"), hf("Carne Moída Suína Tudbom 500g", mercado="Supernosso", preco=12.99, unidade="un")),
+    ]
+    for a, b in pares:
+        assert a.get("chave_equivalencia") and b.get("chave_equivalencia") and a["chave_equivalencia"] != b["chave_equivalencia"], (a["nome"], b["nome"])
+        assert len(comp.cruzar_multiplos_produtos([sem_chave(a, b)])) == 1, f"sem a chave o nome parecido os juntaria (a trava vale): {a['nome']} | {b['nome']}"
+        assert len(comp.cruzar_multiplos_produtos([[a, b]])) == 2, f"com a chave, não juntam: {a['nome']} | {b['nome']}"
+    igual = comp.cruzar_multiplos_produtos([[hf("Sobrecoxa De Frango Sadia Congelada 1Kg", mercado="Supernosso", preco=16.99), hf("Sobrecoxa De Frango Sadia Congelada 1Kg", mercado="Apoio Entrega", preco=13.99)]])
+    assert len(igual) == 1 and len(igual[0]["opcoes_de_compra"]) == 2, "a mesma chave continua juntando pelo nome"
+
+
 def teste_produto_comum_nao_depende_da_chave():
     # sem chave de hortifrúti nenhuma, nada muda (o agrupamento de sempre)
     grupos = comp.cruzar_multiplos_produtos([[

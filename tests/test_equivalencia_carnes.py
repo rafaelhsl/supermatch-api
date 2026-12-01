@@ -193,8 +193,9 @@ confere(chave(("Linguiça Calabresa Perdigão 800g", None)) is not None and chav
 confere(chave(("Arroz Branco Camil Tipo 1 5kg", KG)) is None and chave(("Arroz Branco Camil Tipo 1 5kg", UN)) is not None, "arroz: um por quilo, se existisse, não entra na família do arroz")
 confere(chave(("Banana Prata Quilo", KG)) is not None and chave(("Banana Prata Quilo", KG)).startswith("hortifruti|"), "o hortifrúti, que lê a unidade, segue como antes")
 
-# ============================== a família está na lista, no fim, e as 58 anteriores não mudaram ==============================
-confere(eq.FAMILIAS[-1].id == "carnes_a_peso" and eq.FAMILIAS[-1].titulo == "cortes de carne e queijos a peso" and eq.FAMILIAS[-1].usa_unidade, "a família é a última e pede a unidade")
+# ============================== a família está na lista, logo depois do hortifrúti, e as 58 anteriores não mudaram ==============================
+ids = [f.id for f in eq.FAMILIAS]
+confere(eq.FAMILIAS[ids.index("carnes_a_peso")].titulo == "cortes de carne e queijos a peso" and eq.FAMILIAS[ids.index("carnes_a_peso")].usa_unidade and ids.index("carnes_a_peso") == ids.index("hortifruti") + 1, "a família vem logo depois do hortifrúti e pede a unidade (as seis de presunto, queijos, bacon, carne moída e frango vêm depois dela: tests/test_equivalencia_frios.py)")
 confere("cortes de carne e queijos a peso" in eq.familias_equivalentes(), "a lista de famílias que o site mostra traz os cortes")
 confere(all(eq.equivalencia(n, unidade=u).chave.startswith("carnes_a_peso|") for n, u in (("Picanha Tradicional 1.4Kg", KG), ("Queijo Minas Frescal Cambuiense 1Kg", KG),
                                                                                            ("Queijo Parmesão Galbani 180g", UN))), "a chave começa pelo id da família (é por ele que o agrupamento exato se trava)")

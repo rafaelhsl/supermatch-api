@@ -889,6 +889,182 @@ def _carne_ou_queijo_a_peso(t, unidade=None):
 FAMILIAS.append(Familia("carnes_a_peso", "cortes de carne e queijos a peso", lambda t: _a_peso(t) is not None, _carne_ou_queijo_a_peso, usa_unidade=True))
 
 
+# ============================== oitava leva: presunto, queijos mussarela e prato, bacon, frango e carne moída (por quilo e embalados) ==============================
+# Seis famílias que leem a unidade, como a dos cortes de carne: o preço POR QUILO (unidade "kg") vale "1 kg", seja qual for o peso do nome (o de cada porção), e o embalado vale o
+# peso do nome. Sem peso, multipacote ou com o nome de outra coisa (o "queijo sabor prato", o frango empanado, a carne moída com purê), o produto fica sem chave: só aparece no
+# modo exato. A marca não diferencia o produto. Diferenciam o tipo ou o corte, a FORMA (peça, fatiado, cubos...), o ESTADO (congelado), o TEMPERO e a FAIXA DE QUALIDADE pelo que o
+# nome diz ("gourmet", "premium", a linha "Speciale"...). Premium e congelado não se juntam com o comum e o fresco. Veja docs/carnes_e_frios.md.
+
+_PREMIUM_DE_FRIOS = r"gourmet|goumert|premium|speciale|artesanal"
+
+
+def _item_de_frios(t, unidade, fora):
+    """(nome sem '(1 a 2 unidades)', peso) do item, ou None se ele não tem chave: nome de outra coisa (`fora`), multipacote ou sem peso (o do nome no embalado; 1 kg no por quilo)."""
+    t = re.sub(r"\b\d+ a \d+ unidades?\b", " ", t)
+    if re.search(fora, t) or re.search(_MULTIPACOTE, t):
+        return None
+    peso = (True, 1000) if unidade == "kg" else medida(t, "massa", varrer=True)
+    return None if peso is None else (t, peso)
+
+
+def _forma_a_peso(t, regras, unidade):
+    """A forma que o nome diz (a 1ª regra que casa). Sem a palavra, o item por quilo, ou o de 1 kg ou mais, é a peça."""
+    forma = escolher(t, regras, "")
+    if not forma:
+        do_nome = medida(t, "massa", varrer=True)
+        if unidade == "kg" or (do_nome and do_nome[1] >= 1000):
+            forma = "em peça"
+    return forma
+
+
+def _juntar(*palavras):
+    return " ".join(p for p in palavras if p)
+
+
+# ---------------------------------------------------------------- presunto
+_TIPOS_DE_PRESUNTO = [(r"parma", "de parma"), (r"serrano|iberico", "serrano"), (r"\bcru\b|prosciutto", "cru"), (r"de peru", "de peru"), (r"de frango", "de frango")]
+_FORAS_DO_PRESUNTO = r"queijo|vegano|vegetal"
+
+
+def _presunto(t, unidade=None):
+    item = _item_de_frios(t, unidade, _FORAS_DO_PRESUNTO)
+    if item is None:
+        return None
+    t, peso = item
+    tipo = escolher(t, _TIPOS_DE_PRESUNTO, "cozido")
+    sem_capa = re.search(r"sem capa|\bs g\b|magro", t) is not None
+    defumado = re.search(r"defumad", t) is not None
+    forma = _forma_a_peso(t, [(r"ralad", "ralado"), (r"fatiad|\bfat\b", "fatiado"), (r"\bpeca\b|fracionad", "em peça")], unidade)
+    premium = re.search(_PREMIUM_DE_FRIOS, t) is not None
+    palavras = ["Presunto " + tipo, "sem capa de gordura" if sem_capa else "", "defumado" if defumado else "", forma, "premium" if premium else ""]
+    return _Analise([tipo, "sem capa" if sem_capa else "", "defumado" if defumado else "", forma, "premium" if premium else ""], peso, _juntar(*palavras))
+
+
+# ---------------------------------------------------------------- queijos mussarela e prato
+_FORMAS_DE_QUEIJO = [(r"palito|stick", "palito"), (r"tranca", "trança"), (r"bolinha|cereja", "em bolinhas"), (r"\bbola\b|esferic", "em bola"),
+                     (r"fatiad|\bfat\b|fatias?\b", "fatiado"), (r"\bpeca\b|pedaco|fracionad", "em peça")]
+_FORAS_DE_QUEIJO = r"ralad|vegano|vegetal|processad|recheado|sabor|empanad|e prato|e mussarela|e mucarela"
+
+
+def _queijo_a_peso(nome):
+    def analisar(t, unidade=None):
+        item = _item_de_frios(t, unidade, _FORAS_DE_QUEIJO)
+        if item is None:
+            return None
+        t, peso = item
+        forma = _forma_a_peso(t, _FORMAS_DE_QUEIJO, unidade)
+        lactose = re.search(r"zero lact|sem lactose|lacfree", t) is not None
+        light = re.search(r"light", t) is not None
+        bufala = re.search(r"bufala", t) is not None
+        maturado = re.search(r"maturad|reserva", t) is not None
+        defumado = re.search(r"defumad", t) is not None
+        temperado = re.search(r"temperad|\bcond\b", t) is not None
+        palavras = ["Queijo " + nome, forma, "zero lactose" if lactose else "", "light" if light else "", "de búfala" if bufala else "", "maturado" if maturado else "",
+                    "defumado" if defumado else "", "temperado" if temperado else ""]
+        partes = [forma, "zero lactose" if lactose else "", "light" if light else "", "bufala" if bufala else "", "maturado" if maturado else "",
+                  "defumado" if defumado else "", "temperado" if temperado else ""]
+        return _Analise(partes, peso, _juntar(*palavras))
+    return analisar
+
+
+# ---------------------------------------------------------------- bacon
+_FORAS_DO_BACON = r"vegano|vegetal|\bbits\b|\bpo\b"
+
+
+def _bacon(t, unidade=None):
+    item = _item_de_frios(t, unidade, _FORAS_DO_BACON)
+    if item is None:
+        return None
+    t, peso = item
+    corte = escolher(t, [(r"pernil", "de pernil"), (r"paleta", "de paleta")], "")
+    forma = _forma_a_peso(t, [(r"fatiad|fatias?\b", "fatiado"), (r"cubos?", "em cubos"), (r"\bpeca\b|pedaco|manta", "em peça")], unidade)
+    congelado = re.search(_CONGELADO, t) is not None
+    temperado = re.search(r"temperad|pimenta", t) is not None
+    premium = re.search(_PREMIUM_DE_FRIOS, t) is not None
+    palavras = ["Bacon " + corte if corte else "Bacon", forma, "congelado" if congelado else "", "temperado" if temperado else "", "premium" if premium else ""]
+    partes = [corte, forma, "congelado" if congelado else "", "temperado" if temperado else "", "premium" if premium else ""]
+    return _Analise(partes, peso, _juntar(*palavras))
+
+
+# ---------------------------------------------------------------- carne moída
+_FORAS_DA_CARNE_MOIDA = r"vegano|vegetal|\bpure\b|arroz|legumes|molho"
+_CORTES_DA_CARNE_MOIDA = [(r"patinho", "de patinho"), (r"\bacem\b", "de acém"), (r"coxao mole", "de coxão mole"), (r"musculo", "de músculo"), (r"magra", "magra"),
+                          (r"primeira", "de primeira"), (r"segunda", "de segunda")]
+
+
+def _carne_moida(t, unidade=None):
+    item = _item_de_frios(t, unidade, _FORAS_DA_CARNE_MOIDA)
+    if item is None:
+        return None
+    t, peso = item
+    animal = escolher(t, [(r"suin|porco", "suína"), (r"frango", "de frango"), (r"mista|misto", "mista")], "bovina")
+    tipo = escolher(t, _CORTES_DA_CARNE_MOIDA, "")
+    congelado = re.search(_CONGELADO, t) is not None
+    premium = re.search(_PREMIUM_DE_CORTE, t) is not None
+    palavras = ["Carne moída " + animal, tipo, "congelada" if congelado else "", "premium" if premium else ""]
+    return _Analise([animal, tipo, "congelado" if congelado else "", "premium" if premium else ""], peso, _juntar(*palavras))
+
+
+# ---------------------------------------------------------------- frango
+# (regex, id do corte, nome do corte, gênero): a 1ª que casa vale ("coxinha da asa" antes de "asa"; "coxa com sobrecoxa" antes de "sobrecoxa" e de "coxa").
+_CORTES_DE_FRANGO = [
+    (r"coxinha da asa", "coxinha da asa", "Coxinha da asa de frango", "f"),
+    (r"meio da asa", "meio da asa", "Meio da asa de frango", "m"),
+    (r"coxas? e sobrecoxas?|coxas? com sobrecoxas?", "coxa com sobrecoxa", "Coxa com sobrecoxa de frango", "f"),
+    (r"sobrecoxa", "sobrecoxa", "Sobrecoxa de frango", "f"),
+    (r"\bcoxas?\b", "coxa", "Coxa de frango", "f"),
+    (r"\basa\b", "asa", "Asa de frango", "f"),
+    (r"filezinho|sassami", "filezinho", "Filezinho (sassami) de frango", "m"),
+    (r"\bfile\b", "file de peito", "Filé de peito de frango", "m"),
+    (r"\bpeito\b", "peito", "Peito de frango", "m"),
+    (r"moela", "moela", "Moela de frango", "f"),
+    (r"figado", "figado", "Fígado de frango", "m"),
+    (r"coracao", "coracao", "Coração de frango", "m"),
+    (r"passarinho", "a passarinho", "Frango a passarinho", "m"),
+    (r"chester", "chester", "Frango chester", "m"),
+    (r"cortad|em pedacos", "cortado", "Frango cortado", "m"),
+]
+_FORAS_DO_FRANGO = r"empanad|defumad|cozid|desfiad|\bdesf\b|conserva|na receita|assad|grelhad|recheado"
+
+
+def _e_frango(t):
+    return re.search(r"\bfrango\b", t) is not None and re.match(r"(frango|coxas?|coxinhas? da asa|sobrecoxas?|asa|meio da asa|passarinho|figado|moela|coracao|file|filezinho|sassami|peito)\b", t) is not None
+
+
+def _frango(t, unidade=None):
+    item = _item_de_frios(t, unidade, _FORAS_DO_FRANGO)
+    if item is None:
+        return None
+    t, peso = item
+    id_do_corte, nome, genero = next(((i, n, g) for padrao, i, n, g in _CORTES_DE_FRANGO if re.search(padrao, t)), ("inteiro", "Frango inteiro", "m"))
+    forma = escolher(t, [(r"\bbifes?\b", "em bifes"), (r"\bcubos?\b", "em cubos")], "")
+    resfriado = re.search(r"resfriad|\bresf\b", t) is not None                   # sem a palavra, o frango do mercado é congelado (o fresco vem escrito "resfriado")
+    temperado = re.search(r"temperad|assa facil|na ?brasa|barbecue", t) is not None
+    caipira = re.search(r"caipira", t) is not None
+    organico = re.search(r"organic", t) is not None
+    sem_osso = re.search(r"sem osso", t) is not None
+    sem_pele = re.search(r"sem pele", t) is not None
+    miudos = re.search(r"com miudos", t) is not None
+    premium = re.search(_PREMIUM_DE_FRIOS + r"|dagranja|supreme|\bbio\b", t) is not None
+    estado = ("resfriada", "resfriado") if resfriado else ("congelada", "congelado")
+    palavras = [nome, forma, _concorda(estado, genero), _concorda(("temperada", "temperado"), genero) if temperado else "", "caipira" if caipira else "",
+                _concorda(("orgânica", "orgânico"), genero) if organico else "", "sem osso" if sem_osso else "", "sem pele" if sem_pele else "", "com miúdos" if miudos else "",
+                "premium" if premium else ""]
+    partes = [id_do_corte, forma, "resfriado" if resfriado else "congelado", "temperado" if temperado else "", "caipira" if caipira else "", "organico" if organico else "",
+              "sem osso" if sem_osso else "", "sem pele" if sem_pele else "", "com miudos" if miudos else "", "premium" if premium else ""]
+    return _Analise(partes, peso, _juntar(*palavras))
+
+
+FAMILIAS += [
+    Familia("presunto", "presunto", _comeca(r"^presunto\b"), _presunto, usa_unidade=True),
+    Familia("queijo_mussarela", "queijo mussarela", _comeca(r"^(queijo (supernosso |abc )?)?(mussarela|mucarela)\b"), _queijo_a_peso("mussarela"), usa_unidade=True),
+    Familia("queijo_prato", "queijo prato", _comeca(r"^queijo (supernosso |abc )?prato\b"), _queijo_a_peso("prato"), usa_unidade=True),
+    Familia("bacon", "bacon", _comeca(r"^bacon\b"), _bacon, usa_unidade=True),
+    Familia("carne_moida", "carne moída", _comeca(r"^carne (bovina |suina )?moida\b"), _carne_moida, usa_unidade=True),
+    Familia("frango", "frango", _e_frango, _frango, usa_unidade=True),
+]
+
+
 # ============================== a interface ==============================
 
 def equivalencia(nome, familias=None, unidade=None) -> Optional[Equivalencia]:
@@ -896,7 +1072,7 @@ def equivalencia(nome, familias=None, unidade=None) -> Optional[Equivalencia]:
 
     A primeira família que casa com o nome decide: se ela recusa o produto, ele fica sem chave. Por isso as famílias mais
     específicas ("leite condensado") vêm antes das gerais ("leite"). `familias` troca a lista (os testes usam as 11 originais).
-    `unidade` ("kg": o preço é por quilo; "un" ou vazia) só importa ao hortifrúti.
+    `unidade` ("kg": o preço é por quilo; "un" ou vazia) só importa às famílias que a leem (`usa_unidade`: hortifrúti, cortes a peso, presunto, queijos, bacon, carne moída e frango).
     """
     t = normalizar(nome)
     if re.search(r"\b\d+ ?x ?\d+", t):      # caixas e multipacotes ("24x40g")

@@ -71,12 +71,12 @@ def _medidas_conflitam(medida_a, medida_b):
     return bool(medida_a and medida_b and medida_a != medida_b)
 
 
-FAMILIAS_QUE_TRAVAM_O_AGRUPAMENTO = ('hortifruti|', 'carnes_a_peso|')
+FAMILIAS_QUE_TRAVAM_O_AGRUPAMENTO = ('hortifruti|', 'carnes_a_peso|', 'presunto|', 'queijo_mussarela|', 'queijo_prato|', 'bacon|', 'carne_moida|', 'frango|')
 
 
 def _chave_travada(produto):
-    """A chave de equivalência do produto, se ele é hortifrúti ou corte de carne e queijo a peso (a API a calcula antes de agrupar). Esses produtos não
-    têm marca nem EAN confiável, e o nome parecido não basta: "Batata Doce Quilo" e "Batata Doce Roxa 500g" têm 85 de similaridade e são variedades
+    """A chave de equivalência do produto, se ele é hortifrúti, corte de carne, queijo, presunto, bacon, carne moída ou frango (a API a calcula antes de agrupar). Esses produtos
+    não têm marca nem EAN confiável, e o nome parecido não basta: "Batata Doce Quilo" e "Batata Doce Roxa 500g" têm 85 de similaridade e são variedades
     diferentes; "Picanha Angus Cong 1Kg" e "Picanha Fatiada 1Kg" são parecidos no nome e não no preço (premium e congelado nunca disputam o "mais barato"
     com o comum e o fresco). Só junta com quem tem a MESMA chave; um deles também não junta com quem não é (um processado, um produto fora da tabela)."""
     chave = produto.get('chave_equivalencia') or ''
