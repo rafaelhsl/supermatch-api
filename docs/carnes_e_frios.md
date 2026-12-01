@@ -1,6 +1,6 @@
 # Carnes, aves, peixes, frios e queijos vendidos a peso
 
-> **Estado (26/11/2026): feito e na carga diária.** Reconhecimento nos quatro mercados, lista e filtros (etapa 1), equivalência (etapa 2) e a ligação na carga (etapa 5) para os cortes bovinos e os queijos minas e parmesão; os oito tipos que já tinham termo na lista de 100 (frango congelado, peito de frango, carne moída, linguiça, bacon, presunto, queijo mussarela, queijo prato) passaram a aceitar também o item por quilo. **Decidido em 26/11:** o premium entra, **separado do comum**, e o congelado entra, **separado do fresco**. Até 26/11 a carga descartava tudo o que é vendido por quilo fora do hortifrúti e mantinha só o que vem **embalado**. Esta página registra o que os mercados vendem a peso, o plano e o que foi feito, nos mesmos moldes do [hortifrúti](hortifruti.md). O Super ABC foi reconhecido em 26/11/2026, pela API da loja (veja a tabela).
+> **Estado (26/11/2026): feito e na carga diária.** Reconhecimento nos quatro mercados, lista e filtros (etapa 1), equivalência (etapa 2) e a ligação na carga (etapa 5) para os cortes bovinos e os queijos minas e parmesão; os oito tipos que já tinham termo na lista de 100 (frango congelado, peito de frango, carne moída, linguiça, bacon, presunto, queijo mussarela, queijo prato) passaram a aceitar também o item por quilo e, em 01/12/2026, ganharam equivalência por quilo (etapa 6; a linguiça por quilo ficou de fora). **Decidido em 26/11:** o premium entra, **separado do comum**, e o congelado entra, **separado do fresco**. Até 26/11 a carga descartava tudo o que é vendido por quilo fora do hortifrúti e mantinha só o que vem **embalado**. Esta página registra o que os mercados vendem a peso, o plano e o que foi feito, nos mesmos moldes do [hortifrúti](hortifruti.md). O Super ABC foi reconhecido em 26/11/2026, pela API da loja (veja a tabela).
 
 ## Por que isso é o próximo passo natural
 
@@ -106,7 +106,19 @@ Com o OK do dono ("teste a gravação e, se tudo funcionar, pode dar a carga rea
 
 **O que os mercados não vendem não é falha:** o Apoio não tem patinho, acém, coxão mole nem alcatra (0 itens), o Supernosso não tem coxão mole, o Atacadão não tem patinho, alcatra nem músculo (as buscas dele trazem carne suína, carne moída e desinfetante "Pinho", que o filtro descarta) e o Super ABC não tem coxão mole. O coxão mole só existe no Atacadão (1 item), então não compara.
 
-**Limites que seguem:** o item por quilo dos oito termos antigos (presunto, queijo mussarela e prato, frango, bacon, carne moída) só compara no modo exato, por nome; uma família de equivalência para eles é um passo à parte. As duas pontas da lista de carnes continuam as da etapa 2 (premium e congelado só pelo que o nome diz).
+**Limites que seguem:** o item por quilo dos oito termos antigos só comparava no modo exato, por nome; a equivalência dele veio na [etapa 6](#etapa-6-a-equivalência-dos-oito-termos-que-já-existiam-feita-em-01122026). As duas pontas da lista de carnes continuam as da etapa 2 (premium e congelado só pelo que o nome diz).
+
+## Etapa 6: a equivalência dos oito termos que já existiam (feita em 01/12/2026)
+
+A etapa 5 trouxe o item por quilo do presunto, da mussarela, do queijo prato, do frango, do bacon e da carne moída, mas ele só aparecia no modo "produto exato". Em 01/12/2026, a pedido do dono, ele ganhou **equivalência**: seis famílias novas em [`equivalencia.py`](../equivalencia.py) (`presunto`, `queijo_mussarela`, `queijo_prato`, `bacon`, `carne_moida` e `frango`), que leem a unidade como a dos cortes. As regras, uma a uma, e as medidas estão em [`equivalencia.md`](equivalencia.md).
+
+- **O preço por quilo vale "1 kg"**, qualquer que seja o peso do nome (o da porção); o embalado vale o peso do nome. Um pacote de 1 kg fatiado e o fatiado vendido por quilo valem o mesmo e se juntam.
+- **O que diferencia** (e a marca não): o tipo ou o corte, a forma (peça, fatiado, cubos, palito...), o estado (congelado), o tempero e a faixa de qualidade pelo que o nome diz. **Premium e congelado não se juntam com o comum e o fresco**, como nos cortes. No frango é o contrário do boi: **sem a palavra "resfriado", vale congelado**, porque o fresco vem escrito e o congelado, quase sempre, não.
+- **Na dúvida, não junta:** o produto sem peso, o multipacote e o que tem o nome de outra coisa (o frango empanado, defumado, cozido ou desfiado, o queijo processado ou "sabor prato", o prato pronto com carne moída) ficam sem chave.
+- **O agrupamento exato também só junta com a mesma chave** (`Comparador_inteligente.py`, a mesma trava do hortifrúti e dos cortes), porque "Mussarela Paranaíba Peça 1 kg" e "... Palito 1 kg" têm nome parecido e preços diferentes.
+- **Resultado no catálogo de 01/12/2026:** as chaves dos outros 8.818 produtos não mudaram; 290 ganharam chave (96 por quilo e 194 embalados), em 107 chaves, 47 delas em dois mercados ou mais. Dos 97 itens por quilo desses sete termos, 95 têm chave.
+- **Testes:** `tests/test_equivalencia_frios.py` (282 verificações, com os nomes reais por quilo e embalados e um caso para cada palavra que as regras leem), os casos de cobertura em `tests/casos_equivalencia_novos.py`, a trava em `tests/test_busca_e_comparador.py`, e 95 mutações das regras, todas pegas.
+- **Fica de fora:** a **linguiça por quilo** (16 itens): a família dela, a `linguica`, é só do embalado.
 
 ## O que foi decidido
 
