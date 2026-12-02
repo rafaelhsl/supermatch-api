@@ -5,7 +5,7 @@
  "termos": [
   {
    "termo": "patinho",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "patinho"
@@ -25,7 +25,7 @@
   },
   {
    "termo": "acém",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "acém"
@@ -45,7 +45,7 @@
   },
   {
    "termo": "coxão mole",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "coxão mole"
@@ -65,7 +65,7 @@
   },
   {
    "termo": "músculo",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "músculo"
@@ -85,7 +85,7 @@
   },
   {
    "termo": "alcatra",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "alcatra"
@@ -105,7 +105,7 @@
   },
   {
    "termo": "fraldinha",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "fraldinha"
@@ -125,7 +125,7 @@
   },
   {
    "termo": "picanha",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "picanha"
@@ -145,7 +145,7 @@
   },
   {
    "termo": "contra filé",
-   "grupo": "Carnes",
+   "grupo": "Carnes e congelados",
    "aceita_peso_variavel": true,
    "consultas": [
     "contra filé",
@@ -166,7 +166,7 @@
   },
   {
    "termo": "queijo minas",
-   "grupo": "Frios e queijos",
+   "grupo": "Laticínios e frios",
    "aceita_peso_variavel": true,
    "consultas": [
     "queijo minas"
@@ -184,7 +184,7 @@
   },
   {
    "termo": "queijo parmesão",
-   "grupo": "Frios e queijos",
+   "grupo": "Laticínios e frios",
    "aceita_peso_variavel": true,
    "consultas": [
     "queijo parmesão"

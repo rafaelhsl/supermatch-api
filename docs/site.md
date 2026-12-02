@@ -48,6 +48,18 @@ No site:
 
 Para conferir: `python tests/test_equivalencia.py` (as regras, precisa de Python) e `node tests/test_agrupamento.js` (o agrupamento por chave no site, precisa do Node). Os casos vêm de nomes dos mercados.
 
+## Filtro de categoria
+
+Depois de uma busca, o site mostra a **categoria** de cada resultado, para a pessoa ficar só com o que quer: ao buscar "tomate" vêm também o extrato, o molho e a sardinha ao molho de tomate, e marcar **Hortifrúti** deixa só os tomates. É uma linha de caixas de marcar ("Hortifrúti 12", "Mercearia 118"), com a legenda "Categoria", logo acima dos cartões.
+
+- **De onde vem a categoria.** A categoria que cada mercado escreve não serve (o Super ABC não manda nenhuma, e o Atacadão e o Supernosso usam nomes diferentes). Serve o **grupo do termo da lista** de onde o produto veio (a coluna `termo` do banco): "tomate" é Hortifrúti; "molho de tomate" e "extrato de tomate" são Mercearia. É o mesmo nos quatro mercados. A API ([`secoes.py`](../secoes.py), chamado ao carregar o catálogo, como a chave de equivalência) lê o `grupo` das três listas pelo mesmo caminho da carga (`coletor_vtex.carregar_lista_da_carga`) e põe `secao` em cada produto; **nada muda no banco**. Produto sem termo (ou de um termo que saiu da lista) não leva `secao`, e o site o põe em "Outros".
+- **As dez categorias:** Bebê, Bebidas, Café, chá e matinais, Carnes e congelados, Higiene, Hortifrúti, Laticínios e frios, Limpeza, Mercearia e Pet. São o campo `grupo` dos termos; `tests/test_secoes.py` falha se um termo trouxer uma categoria fora dessa lista (um erro de digitação criaria uma categoria nova). Para mudar a categoria de um produto, mude o `grupo` do termo na lista.
+- **Como funciona.** Marcar uma categoria filtra o que já foi buscado, sem consultar a API de novo. Pode-se marcar **várias** (aparece "em Hortifrúti e Mercearia" no título), e "Limpar filtro" volta a tudo. A contagem de cada categoria é de **produtos (cartões)** no modo atual e **não muda** quando se filtra, para a pessoa ver o que mais existe. Só contam os mercados que entregam na cidade.
+- **Quando aparece.** Só com **duas categorias ou mais** na busca ("arroz" é só Mercearia: sem filtro). Com uma API antiga, que não manda `secao`, tudo cai em "Outros" e o filtro some.
+- **O que o filtro guarda.** A escolha vale para aquela busca: uma busca de outro termo começa sem filtro, e **nada é gravado no aparelho**. Trocar entre "Produto exato" e "Produto equivalente" **mantém** a escolha (se a categoria não existir no outro modo, ela é descartada naquele momento), e "Mostrar também" (os que só citam a palavra) também.
+- **Acessibilidade.** Cada categoria é uma caixa de marcar de verdade (`input type="checkbox"` num `fieldset` com legenda), com o foco do teclado visível; o foco fica na caixa depois de marcar, e no "Limpar filtro" o foco vai para a primeira categoria.
+- **Testes.** `tests/test_secoes.py` (as listas, a API), `tests/test_secoes.js` (as contas do bloco `@secoes` de `site/index.html`) e `tests/navegador/test_site_secoes.py` (o fluxo inteiro com uma API falsa, em celular, computador e 320 px).
+
 ## Resultados que só citam a palavra
 
 A API esconde o produto que apenas cita a palavra buscada ("Condicionador com Arroz Preto" ao buscar "arroz") quando há

@@ -1721,7 +1721,7 @@
   },
   {
    "termo": "cerveja",
-   "grupo": "Opcionais",
+   "grupo": "Bebidas",
    "nome_inclui": [
     "^(?=.*\\bcerveja)"
    ],
@@ -1743,7 +1743,7 @@
   },
   {
    "termo": "vinho",
-   "grupo": "Opcionais",
+   "grupo": "Bebidas",
    "nome_inclui": [
     "^(?=.*\\bvinho)"
    ],
@@ -1767,7 +1767,7 @@
   },
   {
    "termo": "energético",
-   "grupo": "Opcionais",
+   "grupo": "Bebidas",
    "nome_inclui": [
     "^(?=.*\\benergetico)"
    ],
@@ -1786,7 +1786,7 @@
   },
   {
    "termo": "ração para cães",
-   "grupo": "Opcionais",
+   "grupo": "Pet",
    "nome_inclui": [
     "^(?=.*\\bracao\\b)(?=.*(\\bcaes\\b|\\bcao\\b|cachorro|canino|\\bdog\\b|\\bdogs\\b))"
    ],
@@ -1800,7 +1800,7 @@
   },
   {
    "termo": "ração para gatos",
-   "grupo": "Opcionais",
+   "grupo": "Pet",
    "nome_inclui": [
     "^(?=.*\\bracao\\b)(?=.*(gato|felino|\\bcat\\b|\\bcats\\b))"
    ],
@@ -1814,7 +1814,7 @@
   },
   {
    "termo": "leite infantil",
-   "grupo": "Opcionais",
+   "grupo": "Bebê",
    "nome_inclui": [
     "formula infantil|leite infantil|composto lacteo|\\bnan\\b|aptamil|nestogeno|similac|ninho fases|neocate"
    ],
@@ -1826,7 +1826,7 @@
   },
   {
    "termo": "papinha",
-   "grupo": "Opcionais",
+   "grupo": "Bebê",
    "nome_inclui": [
     "papinha|papa de"
    ],

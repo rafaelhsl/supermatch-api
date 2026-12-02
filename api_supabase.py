@@ -20,6 +20,7 @@ from historico import chave_do_produto, hoje_em_brasilia
 from medidor_de_uso import (MedidorDeUso, EVENTO_ABERTURA, EVENTO_ATUALIZACAO_DA_LISTA, EVENTO_BUSCA, EVENTO_BUSCA_SEM_RESULTADO, EVENTO_HISTORICO,
                             ORIGEM_DA_LISTA, ORIGEM_DO_SITE)
 from quedas import QuedasDoHistorico
+from secoes import com_secao
 from serie_de_precos import CacheDeSeries, PedidoInvalido, interpretar
 
 # --- 1. CONFIGURAÇÃO SEGURA DO BANCO ---
@@ -176,7 +177,7 @@ def baixar_catalogo(uf: str):
     _quedas.anotar(supabase, produtos)
     # A chave de equivalência ("mesmo tipo e tamanho, qualquer marca") sai pronta daqui, junto com o produto: o site só agrupa
     # pelas chaves (ver equivalencia.py). Calcular o catálogo todo leva menos de 1 s.
-    return indexar(com_equivalencia(produtos))
+    return indexar(com_secao(com_equivalencia(produtos)))
 
 
 def _motivo_da_carga(contexto: str, guardado) -> str:

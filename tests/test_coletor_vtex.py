@@ -527,7 +527,7 @@ def teste_lista_de_carnes_e_frios_do_repositorio():
     nomes = [t["termo"] for t in termos]
     assert teto == 100 and len(nomes) == len(set(nomes)) == 10 and set(CASOS) == set(nomes) == set(SUPER_ABC["entram"]) == set(SUPER_ABC["saem"]), (len(nomes), set(CASOS) ^ set(nomes))
     for t in termos:
-        assert t["grupo"] in ("Carnes", "Frios e queijos") and t["aceita_peso_variavel"] is True and t["nome_inclui"] and t["consultas"] and t["categorias"], t["termo"]
+        assert t["grupo"] in ("Carnes e congelados", "Laticínios e frios") and t["aceita_peso_variavel"] is True and t["nome_inclui"] and t["consultas"] and t["categorias"], t["termo"]
         for chave in ("categorias", "categorias_proibidas", "nome_exclui", "nome_inclui"):
             for padrao in t.get(chave, []):
                 re.compile(padrao)
