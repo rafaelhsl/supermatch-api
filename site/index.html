@@ -174,6 +174,19 @@ h1 { font: 800 clamp(29px, 4.4vw, 50px)/1.08 var(--titulo); letter-spacing: -.02
 .cupom .aviso-velho { margin: 10px 0 0; font-size: 12.5px; }
 .nota-busca .alternar { background: transparent; color: var(--tinta); border: 1.5px solid var(--tinta); border-radius: 999px; padding: 5px 14px; min-height: 36px; font: 700 13px/1 var(--texto); cursor: pointer; }
 .nota-busca .alternar:hover { background: var(--tinta); color: var(--branco); }
+.secoes { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
+.secoes legend { padding: 0; margin: 0 0 8px; font: 700 13.5px/1.2 var(--texto); color: var(--tinta-2); }
+.secoes-lista { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.secao { position: relative; display: inline-flex; }
+.secao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.secao span { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border: 1.5px solid var(--linha); border-radius: 999px; background: var(--branco); font-weight: 700; font-size: 14.5px; line-height: 1.2; }
+.secao span b { font: 600 12px/1 var(--mono); color: var(--tinta-2); }
+.secao:hover span { background: var(--calcada); }
+.secao input:checked + span { background: var(--tinta); border-color: var(--tinta); color: var(--branco); }
+.secao input:checked + span b { color: var(--branco); }
+.secao input:focus-visible + span { outline: 3px solid var(--tinta); outline-offset: 3px; }
+.limpar-secoes { background: transparent; color: var(--tinta); border: 1.5px solid var(--tinta); border-radius: 999px; padding: 5px 14px; min-height: 40px; font: 700 13.5px/1 var(--texto); cursor: pointer; }
+.limpar-secoes:hover { background: var(--tinta); color: var(--branco); }
 .produtos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .produto { background: var(--branco); border: 1.5px solid var(--linha); border-radius: 22px; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .produto h3 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 700; min-height: 2.6em; }
@@ -639,7 +652,7 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     modo: "exato",        // como a busca junta os produtos: "exato" (mesmo produto) ou "equivalente" (mesmo tipo e tamanho, qualquer marca)
     lista: [],            // [{ grupo, qtd, em }]: em = quando os preços do item foram consultados (ms); sem ele, o item é de uma versão antiga
     listaStatus: { atualizando: false, semPreco: 0, falhou: false },   // como foi a última atualização dos preços da lista
-    busca: { termo: "", status: "parado", grupos: [], brutos: [], semEquivalentes: false, familiasEquivalentes: null, aviso: "", atualizadoEm: "", todos: false, ocultosSoCitam: 0, soCitamPorMercado: {}, ocultosPeloLimite: 0 },   // brutos: o que a API devolveu; grupos: o que a tela mostra no modo atual
+    busca: { termo: "", status: "parado", grupos: [], brutos: [], semEquivalentes: false, familiasEquivalentes: null, aviso: "", atualizadoEm: "", todos: false, ocultosSoCitam: 0, soCitamPorMercado: {}, ocultosPeloLimite: 0, secoes: [], secoesEscolhidas: new Set(), secoesAtivas: [] },   // brutos: o que a API devolveu; grupos: o que a tela mostra no modo atual
   };
   const ouvintes = [];
   const emitir = () => ouvintes.forEach((f) => f());
@@ -755,6 +768,38 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     return notas;
   }
   /* @ocultos-fim */
+
+  /* @secoes-inicio */
+  /* ---------- filtro de categoria ----------
+     A API manda `secao` em cada produto (secoes.py): o grupo do termo da lista de onde ele veio ("tomate" é Hortifrúti; "molho de tomate", Mercearia). É o mesmo
+     para os quatro mercados, ao contrário da categoria que cada um escreve (o Super ABC não manda nenhuma). Produto sem `secao` (uma API antiga, ou um termo
+     que saiu da lista) cai em "Outros". Veja docs/site.md. */
+  const SEM_SECAO = "Outros";
+  const secaoDaOpcao = (o) => (o && o.secao) || SEM_SECAO;
+
+  // Quantos produtos (cartões da tela) há em cada categoria: em ordem alfabética, "Outros" por último. Um cartão com produtos de duas categorias conta nas duas.
+  function secoesDosGrupos(grupos) {
+    const total = new Map();
+    for (const g of grupos) for (const s of new Set(g.opcoes_de_compra.map(secaoDaOpcao))) total.set(s, (total.get(s) || 0) + 1);
+    return [...total].map(([nome, n]) => ({ nome, total: n }))
+      .sort((a, b) => (a.nome === SEM_SECAO) - (b.nome === SEM_SECAO) || a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+
+  // Fica só com os produtos das categorias escolhidas; o cartão que fica sem produto some. `escolhidas` vazio é "sem filtro".
+  function filtrarPorSecoes(grupos, escolhidas) {
+    if (!escolhidas || !escolhidas.size) return grupos;
+    return grupos.map((g) => ({ ...g, opcoes_de_compra: g.opcoes_de_compra.filter((o) => escolhidas.has(secaoDaOpcao(o))) })).filter((g) => g.opcoes_de_compra.length);
+  }
+
+  // O que vale de fato: as categorias escolhidas que existem nesta busca e neste modo (trocar de modo pode tirar uma delas da tela).
+  function secoesEfetivas(escolhidas, disponiveis) {
+    const nomes = new Set(disponiveis.map((s) => s.nome));
+    return new Set([...(escolhidas || [])].filter((s) => nomes.has(s)));
+  }
+
+  // "Hortifrúti", "Hortifrúti e Mercearia", "Bebidas, Limpeza e Pet": para o título dos resultados.
+  const listaEmPalavras = (nomes) => (nomes.length > 1 ? nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] : nomes.join(""));
+  /* @secoes-fim */
 
   /* @queda-inicio */
   /* ---------- selo "caiu X% em 7 dias" ----------
@@ -975,7 +1020,9 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     termo = (termo || "").trim();
     if (!termo) return;
     const meu = ++numeroDaBusca, b = estado.busca;
-    b.termo = termo; b.status = "carregando"; b.aviso = ""; b.grupos = []; b.brutos = [];
+    const mesmoTermo = b.termo === termo;      // "Mostrar também" e "Buscar de novo" refazem a mesma busca: a categoria escolhida fica
+    b.termo = termo; b.status = "carregando"; b.aviso = ""; b.grupos = []; b.brutos = []; b.secoes = []; b.secoesAtivas = [];
+    if (!mesmoTermo) b.secoesEscolhidas = new Set();
     b.todos = todos; b.ocultosSoCitam = 0; b.soCitamPorMercado = {}; b.ocultosPeloLimite = 0; b.familiasEquivalentes = null;
     emitir();
     const aviso = setTimeout(() => {
@@ -1023,9 +1070,26 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     const visiveis = b.brutos
       .map((g) => ({ ...g, opcoes_de_compra: g.opcoes_de_compra.filter((o) => ativos.has(o.supermercado)) }))
       .filter((g) => g.opcoes_de_compra.length);
-    b.grupos = estado.modo === "equivalente" ? agruparEquivalentes(visiveis) : visiveis.sort((x, y) => y.opcoes_de_compra.length - x.opcoes_de_compra.length);
-    b.semEquivalentes = visiveis.length > 0 && b.grupos.length === 0;   // há produtos, mas nenhum se encaixa nas regras de equivalência
+    const agrupar = (lista) => (estado.modo === "equivalente" ? agruparEquivalentes(lista) : [...lista].sort((x, y) => y.opcoes_de_compra.length - x.opcoes_de_compra.length));
+    const todos = agrupar(visiveis);
+    b.secoes = secoesDosGrupos(todos);                          // os botões do filtro: as categorias desta busca, neste modo, e quantos produtos há em cada uma
+    const valem = secoesEfetivas(b.secoesEscolhidas, b.secoes);
+    b.secoesAtivas = [...valem];
+    b.grupos = valem.size ? agrupar(filtrarPorSecoes(visiveis, valem)) : todos;
+    b.semEquivalentes = visiveis.length > 0 && todos.length === 0;   // há produtos, mas nenhum se encaixa nas regras de equivalência
     b.status = b.grupos.length ? "ok" : "vazio";
+  }
+  // Marca ou desmarca uma categoria do filtro (várias podem valer ao mesmo tempo; nenhuma marcada é "todas").
+  function alternarSecao(nome) {
+    const b = estado.busca;
+    if (b.secoesEscolhidas.has(nome)) b.secoesEscolhidas.delete(nome); else b.secoesEscolhidas.add(nome);
+    derivarGrupos();
+    emitir();
+  }
+  function limparSecoes() {
+    estado.busca.secoesEscolhidas = new Set();
+    derivarGrupos();
+    emitir();
   }
   function definirModo(modo) {
     estado.modo = modo === "equivalente" ? "equivalente" : "exato";
@@ -1243,9 +1307,9 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
 
   window.Supermatch = {
     estado, MERCADOS, mercadosAtivos, situacaoDeEntrega, CIDADES_ATENDIDAS, cidadeAtendida, mercadoPorId, aoMudar: (f) => ouvintes.push(f), iniciar,
-    definirCep, definirModo, buscar, adicionar, alterarQtd, remover, limparLista, qtdNaLista, comparar, esquecerTudo, atualizarPrecosDaLista, carregarHistorico,
+    definirCep, definirModo, alternarSecao, limparSecoes, buscar, adicionar, alterarQtd, remover, limparLista, qtdNaLista, comparar, esquecerTudo, atualizarPrecosDaLista, carregarHistorico,
     notasDaBusca: () => notasDaBusca(estado.busca, new Set(mercadosAtivos().map((m) => m.id))),
-    util: { moeda, partesPreco, formatarCep, semAcento, precoUnitario, opcaoDoMercado, esc, preservarFoco, nomeBonito, nomeDoGrupo, dataHora, quedaDaOpcao, porQuilo, grupoPorQuilo, passoDaLista, quantidadeNaLista, textoDasQuantidades, semPesoDaPorcao, nomeDaOpcao, avisoDePrecoVelho,
+    util: { listaEmPalavras, moeda, partesPreco, formatarCep, semAcento, precoUnitario, opcaoDoMercado, esc, preservarFoco, nomeBonito, nomeDoGrupo, dataHora, quedaDaOpcao, porQuilo, grupoPorQuilo, passoDaLista, quantidadeNaLista, textoDasQuantidades, semPesoDaPorcao, nomeDaOpcao, avisoDePrecoVelho,
       diaDoIso, dataDoDia, montarSerie, marcasDeData, escalaDePrecos, caminhoEmDegraus, espalharRotulos, precoNoDia, situacaoDaSerie, fraseDoGrafico },
   };
 })();
@@ -1337,8 +1401,11 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
       const atualizado = U.dataHora(b.atualizadoEm);
       const velho = U.avisoDePrecoVelho(b.atualizadoEm);
       const rotuloTotal = S.estado.modo === "equivalente" ? (total === 1 ? "produto equivalente" : "produtos equivalentes") : (total === 1 ? "produto" : "produtos");
+      const ativas = new Set(b.secoesAtivas);
+      const emCategorias = ativas.size ? ` em ${U.esc(U.listaEmPalavras(b.secoes.map((s) => s.nome).filter((n) => ativas.has(n))))}` : "";
+      const filtro = b.secoes.length > 1 ? `<fieldset class="secoes"><legend>Categoria</legend><div class="secoes-lista">${b.secoes.map((s, i) => `<label class="secao"><input type="checkbox" data-secao="${U.esc(s.nome)}" data-foco="sec-${i}"${ativas.has(s.nome) ? " checked" : ""}><span>${U.esc(s.nome)} <b>${s.total}</b></span></label>`).join("")}${ativas.size ? `<button type="button" class="limpar-secoes" id="limparSecoes" data-foco="limparSecoes">Limpar filtro</button>` : ""}</div></fieldset>` : "";
       const notas = S.notasDaBusca().map((n) => `<p class="nota-busca">${U.esc(n.texto)}${n.botao ? `<button type="button" class="alternar" id="alternarCitam" data-foco="alternarCitam">${U.esc(n.botao)}</button>` : ""}</p>`).join("");
-      el.innerHTML = `<div class="titulo-sec"><h2>${total} ${rotuloTotal} para “${U.esc(b.termo)}”</h2><p>${atualizado ? "Preços de " + atualizado : ""}</p></div>${velho ? `<p class="aviso-velho" role="status"><strong>Atenção:</strong> ${U.esc(velho.texto)}</p>` : ""}${notas}
+      el.innerHTML = `<div class="titulo-sec"><h2>${total} ${rotuloTotal} para “${U.esc(b.termo)}”${emCategorias}</h2><p>${atualizado ? "Preços de " + atualizado : ""}</p></div>${velho ? `<p class="aviso-velho" role="status"><strong>Atenção:</strong> ${U.esc(velho.texto)}</p>` : ""}${notas}${filtro}
         <div class="produtos">${b.grupos.slice(0, limite).map(produto).join("")}</div>
         ${resto > 0 ? `<button class="mais-res" type="button" id="verMais" data-foco="verMais">Mostrar mais ${Math.min(10, resto)} produtos (faltam ${resto})</button>` : ""}`;
     }
@@ -1674,7 +1741,13 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     else if (t.id === "verMais") { extras += 10; desenhar(); }
     else if (t.id === "limpar") { cupomCompleto = false; S.limparLista(); }
     else if (t.id === "tentar") S.buscar(S.estado.busca.termo, { todos: S.estado.busca.todos });
+    else if (t.id === "limparSecoes") { extras = 0; S.limparSecoes(); const primeira = document.querySelector('[data-foco="sec-0"]'); if (primeira) primeira.focus(); }
     else if (t.id === "alternarCitam") S.buscar(S.estado.busca.termo, { todos: !S.estado.busca.todos }).then(() => { const novo = $("alternarCitam"); if (novo) novo.focus(); });
+  });
+
+  document.addEventListener("change", (ev) => {      // uma categoria do filtro foi marcada ou desmarcada
+    const c = ev.target;
+    if (c && c.matches && c.matches("input[data-secao]")) { extras = 0; S.alternarSecao(c.dataset.secao); }
   });
 
   const janela = $("janelaCep");
