@@ -64,8 +64,9 @@ confere(/Apagar meus dados deste aparelho/.test(texto), 'o aviso tem o botão "A
 // ---- quem responde: o nome e o contato do responsável (LGPD), com o e-mail montado no script e não escrito no HTML ----
 confere(/Quem responde por isto/.test(texto) && /Econolista é mantida por Rafael Lima/.test(texto), 'o aviso diz quem responde: "A Econolista é mantida por Rafael Lima"');
 confere(/id="contatoEmail"/.test(dialogo), "o aviso tem o link do e-mail do responsável");
-confere(!/rafaelhsts@gmail\.com|rafaelhsts%40|mailto:[^"'+]*@/.test(html), "o e-mail NÃO está escrito inteiro no HTML (é montado pelo script, contra quem varre páginas atrás de endereços)");
-confere(/CONTATO = \{ usuario: "rafaelhsts", dominio: "gmail\.com" \}/.test(script) && /"mailto:" \+ email/.test(script), "o script monta o mailto com o contato do responsável");
+confere(!/contato@econolista\.com\.br|contato%40|rafaelhsts|mailto:[^"'+]*@/.test(html), "o e-mail NÃO está escrito inteiro no HTML (é montado pelo script, contra quem varre páginas atrás de endereços), e o e-mail pessoal do responsável não está em lugar nenhum");
+confere(/CONTATO = \{ usuario: "contato", dominio: "econolista\.com\.br" \}/.test(script) && /"mailto:" \+ email/.test(script), "o script monta o mailto com o e-mail do domínio (contato@econolista.com.br)");
+confere(/fica no Zoho Mail, o serviço de e-mail do projeto, e só serve para responder a você/.test(texto), "o aviso diz onde ficam as mensagens enviadas ao e-mail do responsável (o provedor de e-mail)");
 
 // ---- o que fica no aparelho: só as chaves "sm_", e o botão apaga todas ----
 const chaves = new Set();
