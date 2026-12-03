@@ -16,6 +16,7 @@ O site mostra um aviso de privacidade (rodapé "Privacidade e seus dados" e link
 | Supabase (o provedor do banco), a cada soma | o provedor anota por conta própria que a API chamou `registrar_uso`: **hora, caminho e o IP do servidor do Render, sem CEP, sem termo e sem o corpo do pedido** | provedor do banco; guarda 1 dia no plano gratuito (7 no Pro), segundo a documentação dele |
 | Netlify (as letras, em `fonts/`, junto com o site) | o IP, como em qualquer pedido ao site | as letras do site. **Desde 23/11/2026 não vêm mais do Google Fonts** |
 | Netlify e Render | registros técnicos de acesso (IP e o que o provedor guarda) | são os provedores de hospedagem |
+| Zoho Mail (o e-mail `contato@econolista.com.br`), **só se a pessoa escrever** | a mensagem e o endereço de quem escreveu | responder às dúvidas sobre os dados. O site não envia nada para lá: é a pessoa que manda o e-mail. O aviso diz onde a mensagem fica |
 
 O banco (Supabase) **não recebe CEP**: só guarda produtos, preços e as somas por dia da medição de uso (`uso_diario`: dia, tipo e total; nada que identifique alguém).
 
@@ -55,7 +56,7 @@ Apaga todas as chaves `sm_...` do navegador e as da versão anterior do site (`u
 
 ## Quem responde
 
-A janela diz **quem mantém o projeto (Rafael Lima, a pessoa responsável pelos dados para a LGPD)** e traz o **e-mail para dúvidas sobre os dados**. O e-mail é montado pelo script (`CONTATO` em `site/index.html`) e **não aparece escrito no HTML**: quem varre páginas atrás de endereços para spam não roda o script, e `tests/test_privacidade.js` falha se ele for escrito inteiro no HTML. Para trocar o contato, mude `CONTATO` (usuário e domínio) e o nome na mesma janela; os testes vão reclamar, de propósito, até acompanharem. Autorizado pelo próprio dono em 23/11/2026.
+A janela diz **quem mantém o projeto (Rafael Lima, a pessoa responsável pelos dados para a LGPD)** e traz o **e-mail para dúvidas sobre os dados**. O e-mail é montado pelo script (`CONTATO` em `site/index.html`) e **não aparece escrito no HTML**: quem varre páginas atrás de endereços para spam não roda o script, e `tests/test_privacidade.js` falha se ele for escrito inteiro no HTML. Desde 03/12/2026 o contato é **`contato@econolista.com.br`** (caixa no **Zoho Mail**, plano gratuito), e o aviso diz que a mensagem enviada fica no Zoho; antes era o e-mail pessoal do responsável. Para trocar o contato, mude `CONTATO` (usuário e domínio) e o nome na mesma janela; os testes vão reclamar, de propósito, até acompanharem. Autorizado pelo próprio dono em 23/11/2026.
 
 ## O que falta decidir (é do dono)
 
