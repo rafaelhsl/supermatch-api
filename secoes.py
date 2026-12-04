@@ -6,7 +6,7 @@ do banco): "tomate" é Hortifrúti, "molho de tomate" e "extrato de tomate" são
 dados/lista_de_produtos.json, lista_hortifruti.json e lista_carnes_e_frios.json, lidos pelo mesmo caminho da carga: coletor_vtex.carregar_lista_da_carga).
 
 A API chama `com_secao` ao carregar o catálogo (como faz com a chave de equivalência) e cada produto sai com `secao`. Produto sem termo, ou de um termo que saiu da lista, fica
-sem `secao`: o site o põe em "Outros". Nada disso toca o banco. Veja docs/site.md ("Filtro de categoria").
+sem `secao`: o site o põe em "Outros". Nada disso toca o banco. Veja docs/site.md ("Filtros da busca").
 """
 import logging
 

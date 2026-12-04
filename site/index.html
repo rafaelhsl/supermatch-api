@@ -185,8 +185,14 @@ h1 { font: 800 clamp(29px, 4.4vw, 50px)/1.08 var(--titulo); letter-spacing: -.02
 .secao input:checked + span { background: var(--tinta); border-color: var(--tinta); color: var(--branco); }
 .secao input:checked + span b { color: var(--branco); }
 .secao input:focus-visible + span { outline: 3px solid var(--tinta); outline-offset: 3px; }
-.limpar-secoes { background: transparent; color: var(--tinta); border: 1.5px solid var(--tinta); border-radius: 999px; padding: 5px 14px; min-height: 40px; font: 700 13.5px/1 var(--texto); cursor: pointer; }
-.limpar-secoes:hover { background: var(--tinta); color: var(--branco); }
+.limpar-filtros { background: transparent; color: var(--tinta); border: 1.5px solid var(--tinta); border-radius: 999px; padding: 5px 14px; min-height: 40px; font: 700 13.5px/1 var(--texto); cursor: pointer; }
+.limpar-filtros:hover { background: var(--tinta); color: var(--branco); }
+.filtros { margin: 0 0 16px; }
+.filtros .secoes { margin: 0 0 12px; }
+.secao i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.secao input:disabled { cursor: not-allowed; }
+.secao input:disabled + span { opacity: .45; }
+.secao:hover input:disabled + span { background: var(--branco); }
 .produtos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .produto { background: var(--branco); border: 1.5px solid var(--linha); border-radius: 22px; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
 .produto h3 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 700; min-height: 2.6em; }
@@ -652,7 +658,7 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     modo: "exato",        // como a busca junta os produtos: "exato" (mesmo produto) ou "equivalente" (mesmo tipo e tamanho, qualquer marca)
     lista: [],            // [{ grupo, qtd, em }]: em = quando os preços do item foram consultados (ms); sem ele, o item é de uma versão antiga
     listaStatus: { atualizando: false, semPreco: 0, falhou: false },   // como foi a última atualização dos preços da lista
-    busca: { termo: "", status: "parado", grupos: [], brutos: [], semEquivalentes: false, familiasEquivalentes: null, aviso: "", atualizadoEm: "", todos: false, ocultosSoCitam: 0, soCitamPorMercado: {}, ocultosPeloLimite: 0, secoes: [], secoesEscolhidas: new Set(), secoesAtivas: [] },   // brutos: o que a API devolveu; grupos: o que a tela mostra no modo atual
+    busca: { termo: "", status: "parado", grupos: [], brutos: [], semEquivalentes: false, familiasEquivalentes: null, aviso: "", atualizadoEm: "", todos: false, ocultosSoCitam: 0, soCitamPorMercado: {}, ocultosPeloLimite: 0, secoes: [], secoesEscolhidas: new Set(), secoesAtivas: [], mercados: [], mercadosEscolhidos: new Set(), mercadosAtivos: [], filtrado: false },   // brutos: o que a API devolveu; grupos: o que a tela mostra no modo atual
   };
   const ouvintes = [];
   const emitir = () => ouvintes.forEach((f) => f());
@@ -769,8 +775,9 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
   }
   /* @ocultos-fim */
 
-  /* @secoes-inicio */
-  /* ---------- filtro de categoria ----------
+  /* @filtros-inicio */
+  /* ---------- filtros de categoria e de mercado ----------
+     (os dois mexem no que `derivarGrupos` mostra; este bloco só tem as contas, testadas em tests/test_filtros.js)
      A API manda `secao` em cada produto (secoes.py): o grupo do termo da lista de onde ele veio ("tomate" é Hortifrúti; "molho de tomate", Mercearia). É o mesmo
      para os quatro mercados, ao contrário da categoria que cada um escreve (o Super ABC não manda nenhuma). Produto sem `secao` (uma API antiga, ou um termo
      que saiu da lista) cai em "Outros". Veja docs/site.md. */
@@ -799,7 +806,31 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
 
   // "Hortifrúti", "Hortifrúti e Mercearia", "Bebidas, Limpeza e Pet": para o título dos resultados.
   const listaEmPalavras = (nomes) => (nomes.length > 1 ? nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] : nomes.join(""));
-  /* @secoes-fim */
+
+  // As categorias da busca (`disponiveis`, de secoesDosGrupos) com a contagem de `grupos`: 0 para a que o outro filtro esvaziou (ela fica na tela, apagada, para a pessoa poder desmarcá-la).
+  function contarSecoes(disponiveis, grupos) {
+    const feitas = new Map(secoesDosGrupos(grupos).map((s) => [s.nome, s.total]));
+    return disponiveis.map((s) => ({ nome: s.nome, total: feitas.get(s.nome) || 0 }));
+  }
+
+  /* ---------- filtro de mercado ----------
+     "Vendido em": fica só com os produtos que ao menos um dos mercados marcados vende (marcar dois é "um ou o outro"). O cartão continua com o preço de todos os mercados,
+     para comparar; só some o que nenhum dos marcados vende. Só entram mercados que entregam na cidade (`ativos`). */
+  function mercadosEfetivos(escolhidos, ativos) {
+    const ids = new Set(ativos.map((m) => m.id));
+    return new Set([...(escolhidos || [])].filter((id) => ids.has(id)));
+  }
+
+  // Quantos cartões cada mercado tem (em que ele vende o produto), na ordem do site.
+  function contarMercados(ativos, grupos) {
+    return ativos.map((m) => ({ id: m.id, nome: m.nome, cor: m.cor, total: grupos.filter((g) => g.opcoes_de_compra.some((o) => o.supermercado === m.id)).length }));
+  }
+
+  function filtrarPorMercados(grupos, escolhidos) {
+    if (!escolhidos || !escolhidos.size) return grupos;
+    return grupos.filter((g) => g.opcoes_de_compra.some((o) => escolhidos.has(o.supermercado)));
+  }
+  /* @filtros-fim */
 
   /* @queda-inicio */
   /* ---------- selo "caiu X% em 7 dias" ----------
@@ -1021,8 +1052,8 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     if (!termo) return;
     const meu = ++numeroDaBusca, b = estado.busca;
     const mesmoTermo = b.termo === termo;      // "Mostrar também" e "Buscar de novo" refazem a mesma busca: a categoria escolhida fica
-    b.termo = termo; b.status = "carregando"; b.aviso = ""; b.grupos = []; b.brutos = []; b.secoes = []; b.secoesAtivas = [];
-    if (!mesmoTermo) b.secoesEscolhidas = new Set();
+    b.termo = termo; b.status = "carregando"; b.aviso = ""; b.grupos = []; b.brutos = []; b.secoes = []; b.secoesAtivas = []; b.mercados = []; b.mercadosAtivos = []; b.filtrado = false;
+    if (!mesmoTermo) { b.secoesEscolhidas = new Set(); b.mercadosEscolhidos = new Set(); }
     b.todos = todos; b.ocultosSoCitam = 0; b.soCitamPorMercado = {}; b.ocultosPeloLimite = 0; b.familiasEquivalentes = null;
     emitir();
     const aviso = setTimeout(() => {
@@ -1066,17 +1097,26 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     const b = estado.busca;
     if (b.status !== "ok" && b.status !== "vazio") return;
     // só entram os produtos dos mercados que entregam na cidade; produto vendido apenas por mercado que não entrega aí some
-    const ativos = new Set(mercadosAtivos().map((m) => m.id));
+    const daCidade = mercadosAtivos();
+    const ativos = new Set(daCidade.map((m) => m.id));
     const visiveis = b.brutos
       .map((g) => ({ ...g, opcoes_de_compra: g.opcoes_de_compra.filter((o) => ativos.has(o.supermercado)) }))
       .filter((g) => g.opcoes_de_compra.length);
     const agrupar = (lista) => (estado.modo === "equivalente" ? agruparEquivalentes(lista) : [...lista].sort((x, y) => y.opcoes_de_compra.length - x.opcoes_de_compra.length));
     const todos = agrupar(visiveis);
-    b.secoes = secoesDosGrupos(todos);                          // os botões do filtro: as categorias desta busca, neste modo, e quantos produtos há em cada uma
-    const valem = secoesEfetivas(b.secoesEscolhidas, b.secoes);
-    b.secoesAtivas = [...valem];
-    b.grupos = valem.size ? agrupar(filtrarPorSecoes(visiveis, valem)) : todos;
+    // o que a pessoa marcou e ainda existe nesta busca, neste modo e nesta cidade (trocar de modo ou de cidade pode tirar uma opção da tela)
+    const secoesDaBusca = secoesDosGrupos(todos);
+    const secoesValem = secoesEfetivas(b.secoesEscolhidas, secoesDaBusca);
+    const mercadosValem = mercadosEfetivos(b.mercadosEscolhidos, daCidade);
+    b.secoesAtivas = [...secoesValem];
+    b.mercadosAtivos = [...mercadosValem];
+    // as contagens dos botões levam em conta o OUTRO filtro (o número de uma categoria já considera os mercados marcados, e o de um mercado, as categorias marcadas)
+    b.secoes = contarSecoes(secoesDaBusca, filtrarPorMercados(todos, mercadosValem));
+    const daCategoria = secoesValem.size ? agrupar(filtrarPorSecoes(visiveis, secoesValem)) : todos;
+    b.mercados = contarMercados(daCidade, daCategoria);
+    b.grupos = filtrarPorMercados(daCategoria, mercadosValem);
     b.semEquivalentes = visiveis.length > 0 && todos.length === 0;   // há produtos, mas nenhum se encaixa nas regras de equivalência
+    b.filtrado = b.grupos.length === 0 && todos.length > 0;          // há produtos, mas os filtros marcados escondem todos
     b.status = b.grupos.length ? "ok" : "vazio";
   }
   // Marca ou desmarca uma categoria do filtro (várias podem valer ao mesmo tempo; nenhuma marcada é "todas").
@@ -1086,8 +1126,16 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     derivarGrupos();
     emitir();
   }
-  function limparSecoes() {
+  // Marca ou desmarca um mercado do filtro "Vendido em" (vários podem valer ao mesmo tempo; nenhum marcado é "todos").
+  function alternarMercado(id) {
+    const b = estado.busca;
+    if (b.mercadosEscolhidos.has(id)) b.mercadosEscolhidos.delete(id); else b.mercadosEscolhidos.add(id);
+    derivarGrupos();
+    emitir();
+  }
+  function limparFiltros() {
     estado.busca.secoesEscolhidas = new Set();
+    estado.busca.mercadosEscolhidos = new Set();
     derivarGrupos();
     emitir();
   }
@@ -1307,7 +1355,7 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
 
   window.Supermatch = {
     estado, MERCADOS, mercadosAtivos, situacaoDeEntrega, CIDADES_ATENDIDAS, cidadeAtendida, mercadoPorId, aoMudar: (f) => ouvintes.push(f), iniciar,
-    definirCep, definirModo, alternarSecao, limparSecoes, buscar, adicionar, alterarQtd, remover, limparLista, qtdNaLista, comparar, esquecerTudo, atualizarPrecosDaLista, carregarHistorico,
+    definirCep, definirModo, alternarSecao, alternarMercado, limparFiltros, buscar, adicionar, alterarQtd, remover, limparLista, qtdNaLista, comparar, esquecerTudo, atualizarPrecosDaLista, carregarHistorico,
     notasDaBusca: () => notasDaBusca(estado.busca, new Set(mercadosAtivos().map((m) => m.id))),
     util: { listaEmPalavras, moeda, partesPreco, formatarCep, semAcento, precoUnitario, opcaoDoMercado, esc, preservarFoco, nomeBonito, nomeDoGrupo, dataHora, quedaDaOpcao, porQuilo, grupoPorQuilo, passoDaLista, quantidadeNaLista, textoDasQuantidades, semPesoDaPorcao, nomeDaOpcao, avisoDePrecoVelho,
       diaDoIso, dataDoDia, montarSerie, marcasDeData, escalaDePrecos, caminhoEmDegraus, espalharRotulos, precoNoDia, situacaoDaSerie, fraseDoGrafico },
@@ -1379,6 +1427,19 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
   }
 
   /* ---------- resultados da busca ---------- */
+  // Os filtros da busca: a categoria e o mercado em que o produto é vendido. Cada contagem leva em conta o outro filtro (veja derivarGrupos); a opção que ficou sem
+  // produtos aparece apagada (e não dá para marcá-la), a menos que já esteja marcada, para a pessoa conseguir desmarcar.
+  function filtrosHtml(b) {
+    const cats = new Set(b.secoesAtivas), mercs = new Set(b.mercadosAtivos);
+    const caixa = (atributos, marcada, total, rotulo, ponto = "") => `<label class="secao"><input type="checkbox" ${atributos}${marcada ? " checked" : ""}${!marcada && total === 0 ? " disabled" : ""}><span>${ponto}${rotulo} <b>${total}</b></span></label>`;
+    const categorias = b.secoes.length > 1
+      ? `<fieldset class="secoes"><legend>Categoria</legend><div class="secoes-lista">${b.secoes.map((s, i) => caixa(`data-secao="${U.esc(s.nome)}" data-foco="sec-${i}"`, cats.has(s.nome), s.total, U.esc(s.nome))).join("")}</div></fieldset>` : "";
+    const mercados = b.mercados.length > 1
+      ? `<fieldset class="secoes filtro-mercado"><legend>Vendido em</legend><div class="secoes-lista">${b.mercados.map((m, i) => caixa(`data-filtro-mercado="${U.esc(m.id)}" data-foco="mer-${i}"`, mercs.has(m.id), m.total, U.esc(m.nome), `<i style="background:${m.cor}" aria-hidden="true"></i>`)).join("")}</div></fieldset>` : "";
+    const limpar = cats.size || mercs.size ? `<button type="button" class="limpar-filtros" id="limparFiltros" data-foco="limparFiltros">Limpar filtros</button>` : "";
+    return categorias || mercados ? `<div class="filtros">${categorias}${mercados}${limpar}</div>` : "";
+  }
+
   function desenharResultados() {
     const b = S.estado.busca, el = $("resultados");
     if (b.termo !== termoVisto) { termoVisto = b.termo; extras = 0; }
@@ -1394,6 +1455,9 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
       const lista = familias.length > 1 ? familias.slice(0, -1).join(", ") + " e " + familias[familias.length - 1] : familias.join("");
       const vale = familias.length ? `A comparação por equivalência vale para ${lista}.` : "A comparação por equivalência não está disponível agora.";
       el.innerHTML = `<div class="estado"><strong>Nenhum produto equivalente para “${U.esc(b.termo)}”</strong>${U.esc(vale)} Para outros itens, ou para uma marca específica, use Produto exato.<br><br><button class="botao vazado" type="button" data-modo="exato">Ver como produto exato</button></div>`;
+    } else if (b.status === "vazio" && b.filtrado) {
+      // há produtos, mas a combinação de filtros marcada não deixa nenhum: os filtros ficam na tela para a pessoa tirar uma marca
+      el.innerHTML = `<div class="titulo-sec"><h2>Nenhum produto para “${U.esc(b.termo)}” com esses filtros</h2></div>${filtrosHtml(b)}<div class="estado"><strong>Nenhum produto com essa combinação</strong>Tire uma marca ou use Limpar filtros.</div>`;
     } else if (b.status === "vazio") {
       el.innerHTML = `<div class="estado"><strong>Nada encontrado para “${U.esc(b.termo)}”</strong>Tente uma palavra mais curta ou confira a escrita.</div>`;
     } else {
@@ -1401,11 +1465,12 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
       const atualizado = U.dataHora(b.atualizadoEm);
       const velho = U.avisoDePrecoVelho(b.atualizadoEm);
       const rotuloTotal = S.estado.modo === "equivalente" ? (total === 1 ? "produto equivalente" : "produtos equivalentes") : (total === 1 ? "produto" : "produtos");
-      const ativas = new Set(b.secoesAtivas);
+      const ativas = new Set(b.secoesAtivas), vendidoEm = new Set(b.mercadosAtivos);
       const emCategorias = ativas.size ? ` em ${U.esc(U.listaEmPalavras(b.secoes.map((s) => s.nome).filter((n) => ativas.has(n))))}` : "";
-      const filtro = b.secoes.length > 1 ? `<fieldset class="secoes"><legend>Categoria</legend><div class="secoes-lista">${b.secoes.map((s, i) => `<label class="secao"><input type="checkbox" data-secao="${U.esc(s.nome)}" data-foco="sec-${i}"${ativas.has(s.nome) ? " checked" : ""}><span>${U.esc(s.nome)} <b>${s.total}</b></span></label>`).join("")}${ativas.size ? `<button type="button" class="limpar-secoes" id="limparSecoes" data-foco="limparSecoes">Limpar filtro</button>` : ""}</div></fieldset>` : "";
+      const emMercados = vendidoEm.size ? `${emCategorias ? "," : ""} ${total === 1 ? "vendido" : "vendidos"} ${U.esc(U.listaEmPalavras(b.mercados.filter((m) => vendidoEm.has(m.id)).map((m) => "no " + m.nome)))}` : "";
+      const filtro = filtrosHtml(b);
       const notas = S.notasDaBusca().map((n) => `<p class="nota-busca">${U.esc(n.texto)}${n.botao ? `<button type="button" class="alternar" id="alternarCitam" data-foco="alternarCitam">${U.esc(n.botao)}</button>` : ""}</p>`).join("");
-      el.innerHTML = `<div class="titulo-sec"><h2>${total} ${rotuloTotal} para “${U.esc(b.termo)}”${emCategorias}</h2><p>${atualizado ? "Preços de " + atualizado : ""}</p></div>${velho ? `<p class="aviso-velho" role="status"><strong>Atenção:</strong> ${U.esc(velho.texto)}</p>` : ""}${notas}${filtro}
+      el.innerHTML = `<div class="titulo-sec"><h2>${total} ${rotuloTotal} para “${U.esc(b.termo)}”${emCategorias}${emMercados}</h2><p>${atualizado ? "Preços de " + atualizado : ""}</p></div>${velho ? `<p class="aviso-velho" role="status"><strong>Atenção:</strong> ${U.esc(velho.texto)}</p>` : ""}${notas}${filtro}
         <div class="produtos">${b.grupos.slice(0, limite).map(produto).join("")}</div>
         ${resto > 0 ? `<button class="mais-res" type="button" id="verMais" data-foco="verMais">Mostrar mais ${Math.min(10, resto)} produtos (faltam ${resto})</button>` : ""}`;
     }
@@ -1741,13 +1806,14 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
     else if (t.id === "verMais") { extras += 10; desenhar(); }
     else if (t.id === "limpar") { cupomCompleto = false; S.limparLista(); }
     else if (t.id === "tentar") S.buscar(S.estado.busca.termo, { todos: S.estado.busca.todos });
-    else if (t.id === "limparSecoes") { extras = 0; S.limparSecoes(); const primeira = document.querySelector('[data-foco="sec-0"]'); if (primeira) primeira.focus(); }
+    else if (t.id === "limparFiltros") { extras = 0; S.limparFiltros(); const primeira = document.querySelector('[data-foco="sec-0"], [data-foco="mer-0"]'); if (primeira) primeira.focus(); }
     else if (t.id === "alternarCitam") S.buscar(S.estado.busca.termo, { todos: !S.estado.busca.todos }).then(() => { const novo = $("alternarCitam"); if (novo) novo.focus(); });
   });
 
-  document.addEventListener("change", (ev) => {      // uma categoria do filtro foi marcada ou desmarcada
+  document.addEventListener("change", (ev) => {      // uma opção de um filtro (categoria ou mercado) foi marcada ou desmarcada
     const c = ev.target;
     if (c && c.matches && c.matches("input[data-secao]")) { extras = 0; S.alternarSecao(c.dataset.secao); }
+    else if (c && c.matches && c.matches("input[data-filtro-mercado]")) { extras = 0; S.alternarMercado(c.dataset.filtroMercado); }
   });
 
   const janela = $("janelaCep");
