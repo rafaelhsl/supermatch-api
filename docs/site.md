@@ -48,7 +48,7 @@ No site:
 
 Para conferir: `python tests/test_equivalencia.py` (as regras, precisa de Python) e `node tests/test_agrupamento.js` (o agrupamento por chave no site, precisa do Node). Os casos vêm de nomes dos mercados.
 
-## Filtro de categoria
+## Filtros da busca (categoria e mercado)
 
 Depois de uma busca, o site mostra a **categoria** de cada resultado, para a pessoa ficar só com o que quer: ao buscar "tomate" vêm também o extrato, o molho e a sardinha ao molho de tomate, e marcar **Hortifrúti** deixa só os tomates. É uma linha de caixas de marcar ("Hortifrúti 12", "Mercearia 118"), com a legenda "Categoria", logo acima dos cartões.
 
@@ -58,7 +58,19 @@ Depois de uma busca, o site mostra a **categoria** de cada resultado, para a pes
 - **Quando aparece.** Só com **duas categorias ou mais** na busca ("arroz" é só Mercearia: sem filtro). Com uma API antiga, que não manda `secao`, tudo cai em "Outros" e o filtro some.
 - **O que o filtro guarda.** A escolha vale para aquela busca: uma busca de outro termo começa sem filtro, e **nada é gravado no aparelho**. Trocar entre "Produto exato" e "Produto equivalente" **mantém** a escolha (se a categoria não existir no outro modo, ela é descartada naquele momento), e "Mostrar também" (os que só citam a palavra) também.
 - **Acessibilidade.** Cada categoria é uma caixa de marcar de verdade (`input type="checkbox"` num `fieldset` com legenda), com o foco do teclado visível; o foco fica na caixa depois de marcar, e no "Limpar filtro" o foco vai para a primeira categoria.
-- **Testes.** `tests/test_secoes.py` (as listas, a API), `tests/test_secoes.js` (as contas do bloco `@secoes` de `site/index.html`) e `tests/navegador/test_site_secoes.py` (o fluxo inteiro com uma API falsa, em celular, computador e 320 px).
+- **Testes.** `tests/test_secoes.py` (as listas, a API), `tests/test_filtros.js` (as contas do bloco `@filtros` de `site/index.html`) e `tests/navegador/test_site_filtros.py` (o fluxo inteiro dos dois filtros, com uma API falsa, em celular, computador e 320 px).
+
+### Filtro de mercado ("Vendido em")
+
+Logo abaixo da categoria, outra linha de caixas de marcar, **"Vendido em"**, com um botão por mercado (com a cor dele) e quantos produtos ele vende na busca: "Atacadão 2", "Supernosso 4". Marcar um mercado deixa só os produtos que **ele vende**; o cartão que fica **continua mostrando o preço de todos os mercados**, para comparar, e só some o que nenhum dos marcados vende. Para ver só o que o Atacadão tem de "tomate", marca-se Atacadão; o extrato e o tomate ficam, com o preço dos outros mercados ao lado.
+
+- **Vários mercados:** marcar dois é "um **ou** o outro" (os produtos que o Atacadão ou o Supernosso vendem), como nas categorias. No título: "2 produtos para “tomate” em Hortifrúti, vendidos no Atacadão e no Supernosso".
+- **Só os mercados que entregam na cidade** têm botão (Contagem não mostra o Super ABC). O filtro **não aparece** se a cidade tem um mercado só.
+- **Não mexe no cupom nem na lista:** é um filtro dos resultados da busca. Os totais por mercado e o "mais barato" seguem contando todos os mercados que entregam.
+- **Os dois filtros juntos.** Categoria e mercado valem ao mesmo tempo (o produto precisa das duas coisas), e **cada contagem leva em conta o outro filtro**: com "Atacadão" marcado, "Hortifrúti 1" é o que o Atacadão vende de hortifrúti; com "Hortifrúti" marcada, o mercado que não vende nada dela fica em **0, apagado e sem como marcar**. Uma opção já marcada nunca é apagada, para a pessoa conseguir desmarcá-la.
+- **Quando os filtros escondem tudo** (por exemplo, "Hortifrúti" e "Apoio Entrega" marcados, e a pessoa troca para "Produto equivalente", onde o tomate a granel não entra): a tela diz "Nenhum produto para “…” com esses filtros", **mantém os filtros** na tela e oferece "Limpar filtros".
+- **"Limpar filtros"** desmarca categoria e mercado de uma vez e leva o foco para a primeira caixa.
+- **Como o resto:** vale para aquela busca (uma busca de outro termo começa sem filtro), **nada é gravado no aparelho**, a escolha **fica** ao trocar entre "exato" e "equivalente" e em "Mostrar também", e tudo funciona pelo teclado (caixas de marcar de verdade, num `fieldset` com legenda, com o foco visível e preservado).
 
 ## Resultados que só citam a palavra
 

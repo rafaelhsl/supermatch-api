@@ -78,7 +78,7 @@ Em novembro de 2026 o Super ABC trocou de site: `superabconline.com.br` passou a
 
 | Campo | Para quê |
 |---|---|
-| `termo`, `grupo` | O nome na lista e o grupo (Mercearia, Limpeza…). **O grupo é a categoria que o site mostra no filtro** ([`site.md`](site.md#filtro-de-categoria)): as dez são Bebê, Bebidas, Café, chá e matinais, Carnes e congelados, Higiene, Hortifrúti, Laticínios e frios, Limpeza, Mercearia e Pet, e `tests/test_secoes.py` recusa outra. |
+| `termo`, `grupo` | O nome na lista e o grupo (Mercearia, Limpeza…). **O grupo é a categoria que o site mostra no filtro** ([`site.md`](site.md#filtros-da-busca-categoria-e-mercado)): as dez são Bebê, Bebidas, Café, chá e matinais, Carnes e congelados, Higiene, Hortifrúti, Laticínios e frios, Limpeza, Mercearia e Pet, e `tests/test_secoes.py` recusa outra. |
 | `consultas` | O que é enviado à busca. Uma frase inteira como "óleo de soja" quase não acha nada no Apoio (3 produtos, nenhum com estoque), enquanto "óleo" acha 50. Por isso a consulta costuma ser a palavra principal, e o filtro faz o resto. |
 | `consultas_<mercado>` | Opcional: o que **um mercado** busca no lugar de `consultas`, quando o buscador dele não entende a consulta da lista (`consultas_super_abc`; veja `coletor_vtex.consultas_do_termo`). O buscador de cada loja é um: "biscoito" acha todos os biscoitos do Super ABC, e só "biscoito maisena" põe os de maisena na primeira página. Sem este campo vale `consultas`. O filtro do termo vale igual. |
 | `nome_inclui` | Expressão regular: o nome precisa casar. Nos alimentos, o nome precisa **começar** pelo tipo do produto ("Óleo de Soja Liza…"), o que tira "Shampoo com Óleo de Argan". |

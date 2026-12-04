@@ -10,7 +10,7 @@ A pessoa informa o CEP, busca os produtos, monta a lista e vê **o total em cada
 
 - **Lista de compras com cupom por mercado:** o total em cada barraca, o mais barato destacado e o que falta em cada uma.
 - **Produto exato ou equivalente:** o mesmo produto em mercados diferentes (pelo código de barras) ou "qualquer marca" do mesmo tipo e tamanho (58 famílias, como arroz, leite, óleo, fralda, banana), sempre na dúvida **não junta**.
-- **Filtro de categoria:** depois da busca, marcar "Hortifrúti" (ou Mercearia, Limpeza...) deixa só os produtos daquela categoria ([`docs/site.md`](docs/site.md#filtro-de-categoria)).
+- **Filtros da busca:** marcar "Hortifrúti" (ou Mercearia, Limpeza...) deixa só os produtos daquela categoria, e "Vendido em" deixa só o que o mercado marcado vende, com o preço dos outros ao lado ([`docs/site.md`](docs/site.md#filtros-da-busca-categoria-e-mercado)).
 - **Hortifrúti por quilo:** frutas, verduras e legumes com o preço do quilo ("R$ 3,79/kg") e a lista em quilos.
 - **Selo "caiu X% em 7 dias"** a partir do histórico de preços, e **aviso de preço velho** quando uma coleta não veio.
 - **Só os mercados que entregam na cidade** da pessoa; avisa quando entregam só em parte dela.
