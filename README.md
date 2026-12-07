@@ -13,6 +13,7 @@ A pessoa informa o CEP, busca os produtos, monta a lista e vê **o total em cada
 - **Filtros da busca:** marcar "Hortifrúti" (ou Mercearia, Limpeza...) deixa só os produtos daquela categoria, e "Vendido em" deixa só o que o mercado marcado vende, com o preço dos outros ao lado ([`docs/site.md`](docs/site.md#filtros-da-busca-categoria-e-mercado)).
 - **Hortifrúti por quilo:** frutas, verduras e legumes com o preço do quilo ("R$ 3,79/kg") e a lista em quilos.
 - **Selo "caiu X% em 7 dias"** a partir do histórico de preços, e **aviso de preço velho** quando uma coleta não veio.
+- **"Encontrou um erro?"**: um link no rodapé e uma bandeirinha em cada produto abrem o e-mail da pessoa com a mensagem pronta (o produto, os preços e a data que ela viu; nunca o CEP). Sem formulário e sem servidor: [`docs/site.md`](docs/site.md#encontrou-um-erro-o-canal-para-avisar-de-um-preço-ou-de-um-erro).
 - **Só os mercados que entregam na cidade** da pessoa; avisa quando entregam só em parte dela.
 - **Privacidade:** sem cadastro, anúncios nem rastreadores; as fontes são hospedadas no próprio site. O uso é medido só em somas por dia, sem identificar ninguém ([`docs/uso_do_site.md`](docs/uso_do_site.md)). Veja [`docs/privacidade.md`](docs/privacidade.md).
 - **Segurança do site:** cabeçalhos que fazem o navegador cumprir a promessa de privacidade (o site só fala com a nossa API, a BrasilAPI e o ViaCEP; nada de fora roda): [`docs/seguranca.md`](docs/seguranca.md). A API limita os pedidos por visitante ([`docs/seguranca_da_api.md`](docs/seguranca_da_api.md)).
