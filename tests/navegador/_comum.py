@@ -7,12 +7,35 @@ import http.server
 import os
 import sys
 import threading
+import tomllib
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 
+def cabecalhos_do_netlify():
+    """Os cabeçalhos que o netlify.toml põe em TODAS as páginas (a política de conteúdo, X-Frame-Options...). Os testes de navegador servem o site com eles, como o Netlify faz:
+    se o site passar a pedir algo que a política não deixa (uma letra, uma conexão, um script de outro endereço), o navegador recusa e o teste falha, em vez de o erro só aparecer no ar."""
+    dados = tomllib.loads((RAIZ / "netlify.toml").read_text(encoding="utf-8"))
+    cabecalhos = {}
+    for bloco in dados.get("headers", []):
+        if bloco.get("for") == "/*":
+            cabecalhos.update(bloco["values"])
+    # `upgrade-insecure-requests` manda trocar http por https; o servidor de teste fala http em 127.0.0.1, então só esta diretiva sai (o resto da política vale inteiro)
+    if "Content-Security-Policy" in cabecalhos:
+        cabecalhos["Content-Security-Policy"] = "; ".join(d for d in cabecalhos["Content-Security-Policy"].split("; ") if d != "upgrade-insecure-requests")
+    return cabecalhos
+
+
+CABECALHOS = cabecalhos_do_netlify()
+
+
 class _ServidorQuieto(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".html": "text/html; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png"}
+
+    def end_headers(self):                               # os cabeçalhos de segurança do netlify.toml, em toda resposta
+        for nome, valor in CABECALHOS.items():
+            self.send_header(nome, valor)
+        super().end_headers()
 
     def log_message(self, *argumentos):                  # sem uma linha de log por arquivo servido
         pass

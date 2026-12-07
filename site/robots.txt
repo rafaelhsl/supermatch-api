@@ -1,0 +1,5 @@
+# Econolista: pode indexar tudo. O mapa do site está abaixo.
+User-agent: *
+Allow: /
+
+Sitemap: https://econolista.com.br/sitemap.xml

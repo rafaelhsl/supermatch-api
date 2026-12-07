@@ -16,3 +16,17 @@
   for = "/fonts/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# Cabeçalhos de segurança, em todas as páginas (docs/seguranca.md). O site é um arquivo só, sem biblioteca de fora, e só fala com três endereços (a nossa API, a BrasilAPI e o ViaCEP).
+# A política de conteúdo (CSP) fecha o resto: nenhum script, imagem, letra ou conexão de outro endereço roda, nem o site pode ser posto dentro de outra página (frame-ancestors).
+# 'unsafe-inline' fica em script e estilo porque o HTML tem o JavaScript e o CSS dentro dele (sem etapa de montagem, não dá para pôr um hash ou um número de uso único em cada mudança).
+# tests/test_cabecalhos.py confere cada endereço contra o que o site realmente chama; tests/navegador/_comum.py serve os testes de navegador COM estes cabeçalhos, então uma violação aparece como erro de teste.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://supermatch-api.onrender.com https://brasilapi.com.br https://viacep.com.br; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "geolocation=(), camera=(), microphone=(), payment=(), usb=(), bluetooth=(), interest-cohort=()"
+    Cross-Origin-Opener-Policy = "same-origin"
