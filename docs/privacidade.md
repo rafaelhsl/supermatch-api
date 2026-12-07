@@ -16,6 +16,7 @@ O site mostra um aviso de privacidade (rodapé "Privacidade e seus dados" e link
 | Supabase (o provedor do banco), a cada soma | o provedor anota por conta própria que a API chamou `registrar_uso`: **hora, caminho e o IP do servidor do Render, sem CEP, sem termo e sem o corpo do pedido** | provedor do banco; guarda 1 dia no plano gratuito (7 no Pro), segundo a documentação dele |
 | Netlify (as letras, em `fonts/`, junto com o site) | o IP, como em qualquer pedido ao site | as letras do site. **Desde 23/11/2026 não vêm mais do Google Fonts** |
 | Netlify e Render | registros técnicos de acesso (IP e o que o provedor guarda) | são os provedores de hospedagem |
+| Memória da nossa API (limite de pedidos) | um **código embaralhado** do IP (com um sal aleatório que muda a cada reinício), por no máximo 1 minuto; **nunca é gravado nem vai para o log** | limitar quem dispara centenas de pedidos por segundo ([`seguranca_da_api.md`](seguranca_da_api.md)) |
 | Zoho Mail (o e-mail `contato@econolista.com.br`), **só se a pessoa escrever** | a mensagem e o endereço de quem escreveu | responder às dúvidas sobre os dados. O site não envia nada para lá: é a pessoa que manda o e-mail. O aviso diz onde a mensagem fica |
 
 O banco (Supabase) **não recebe CEP**: só guarda produtos, preços e as somas por dia da medição de uso (`uso_diario`: dia, tipo e total; nada que identifique alguém).

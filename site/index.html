@@ -1062,19 +1062,19 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
         emitir();
       }
     }, 8000);
-    let grupos = null, dados = {};
+    let grupos = null, dados = {}, limitada = false;
     try {
       const r = await fetch(`${API}/comparar?cep=${encodeURIComponent(estado.cep)}&item=${encodeURIComponent(termo)}${todos ? "&todos=1" : ""}`);
       if (!r.ok) throw new Error("api " + r.status);
       const d = await r.json();
       grupos = Array.isArray(d.carrinho_comparativo) ? d.carrinho_comparativo : null;
       dados = d;
-    } catch (e) { grupos = null; }
+    } catch (e) { grupos = null; limitada = !!e && e.message === "api 429"; }     // 429: passou da cota de pedidos por minuto (limite_de_pedidos.py)
     clearTimeout(aviso);
     if (meu !== numeroDaBusca) return;
     if (grupos === null) {
       b.status = "erro";
-      b.aviso = "Não deu para consultar os mercados agora. Confira a conexão e busque de novo.";
+      b.aviso = limitada ? "Muitas buscas em pouco tempo. Espere um minuto e busque de novo." : "Não deu para consultar os mercados agora. Confira a conexão e busque de novo.";
     } else {
       b.brutos = grupos;
       // o que a API deixou de fora (ver notasDaBusca); uma API antiga, sem estes campos, é como se nada tivesse sido escondido

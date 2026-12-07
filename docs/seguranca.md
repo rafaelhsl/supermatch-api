@@ -1,6 +1,6 @@
 # Segurança do site
 
-Esta página explica os cabeçalhos de segurança que o Netlify manda em toda página do site (configurados em [`netlify.toml`](../netlify.toml)), o `robots.txt`, o `sitemap.xml` e a página 404. Eles entraram em 07/12/2026, antes do lançamento.
+Esta página explica os cabeçalhos de segurança que o Netlify manda em toda página do site (configurados em [`netlify.toml`](../netlify.toml)), o `robots.txt`, o `sitemap.xml` e a página 404. Eles entraram em 07/12/2026, antes do lançamento. A parte da API (limite de pedidos por visitante) está em [`seguranca_da_api.md`](seguranca_da_api.md).
 
 ## Por que isto importa para o Econolista
 

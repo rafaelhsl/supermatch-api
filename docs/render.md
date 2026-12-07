@@ -8,6 +8,7 @@ A API (`api_supabase.py`) roda no Render, no plano gratuito, em https://supermat
 | Build command | `pip install -r requirements-api.txt` | Settings → Build & Deploy |
 | Start command | `uvicorn api_supabase:app --host 0.0.0.0 --port $PORT` | Settings → Build & Deploy |
 | `SUPABASE_KEY` | a chave secreta do Supabase (a mesma do segredo `SUPABASE_KEY` do GitHub) | Environment |
+| `LIMITE_DE_BUSCAS_POR_MINUTO` e `LIMITE_DE_HISTORICOS_POR_MINUTO` | **opcionais**: a cota de pedidos por visitante (padrão 240 e 120; `0` desliga). Só se mexe se o limite barrar gente de verdade ou não bastar contra um robô: [`seguranca_da_api.md`](seguranca_da_api.md) | Environment |
 | Versão do Python | `3.14.3`, fixada pelo arquivo `.python-version` do repositório | no repositório |
 | Health Check Path | `/saude` | Settings (procure o campo "Health Check Path"; o nome do menu pode mudar) |
 | Plano | gratuito: dorme após 15 minutos sem uso (veja `banco_de_dados.md`, "Manter o servidor acordado") | |
