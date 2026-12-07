@@ -35,6 +35,14 @@ on:
           - api
           - robos
         default: api
+      conferencia:
+        description: 'Conferência de sanidade (docs/carga_diaria.md). "bloquear" (padrão): não grava o mercado cujos dados mudaram de forma absurda e a execução fica vermelha. "so_avisar": grava mesmo assim (use quando a mudança é de verdade). "desligada": nem confere'
+        type: choice
+        options:
+          - bloquear
+          - so_avisar
+          - desligada
+        default: bloquear
 
 # Uma carga por vez: dois disparos ao mesmo tempo (o externo e a reserva, ou um clique duplo) esperam na fila em vez de se atropelar.
 concurrency:
@@ -99,4 +107,6 @@ jobs:
         SEM_GRAVAR: ${{ github.event.inputs.gravar == 'nao' && '1' || '' }}
         # Quando o campo "coleta" é vazio: vale a coleta por API. "robos" volta ao modo antigo (COLETA_POR_API=0).
         COLETA_POR_API: ${{ github.event.inputs.coleta == 'robos' && '0' || '1' }}
+        # Vazio (execução agendada, ou disparo sem este campo) vale "bloquear".
+        CONFERENCIA_DA_CARGA: ${{ github.event.inputs.conferencia }}
       run: python alimentar_banco.py

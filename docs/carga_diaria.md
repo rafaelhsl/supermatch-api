@@ -86,6 +86,7 @@ gh api -X POST repos/rafaelhsl/supermatch-api/actions/workflows/main.yml/dispatc
 
 - **O disparo principal falhou ou a carga ficou vermelha:** o GitHub avisa por e-mail; a reserva roda no fim do dia (não pula, porque só a carga bem-sucedida conta). O site fica no máximo um dia com preços velhos.
 - **Só o Super ABC falhou, e a mensagem diz "o login anônimo do Super ABC falhou":** a chave pública da loja mudou. Como achar a nova está em [`coletor_por_api.md`](coletor_por_api.md#super-abc-loja-vip-commerce). Se diz "a unidade 8 do Super ABC agora é …", a loja renumerou as unidades (mesmo lugar). Nos dois casos os dados do Super ABC ficam os do dia anterior e os outros mercados são gravados normalmente.
+- **A anotação diz "Carga barrada pela conferência":** a coleta veio, mas um mercado mudou demais para ser verdade e **não foi gravado** (o site segue com os preços de ontem dele). O que fazer está em [Conferência de sanidade](#conferência-de-sanidade-a-coleta-veio-mas-veio-certa).
 - **O cron-job.org avisou de falha (401):** o token venceu ou foi apagado; veja abaixo.
 - **Rodou duas vezes no mesmo dia:** é inofensivo (carga repetida não duplica nada; só repete o trabalho). Se acontecer sempre, confira se o `run-name` do `main.yml` ainda traz `gravar=` e `mercados=`.
 
@@ -104,6 +105,40 @@ Duas decisões:
 - A mensagem de erro do Super ABC deixou de ser cortada em 300 caracteres (agora 3.000). O motivo real de um clique que esgota o tempo ("element intercepts pointer events", "not visible"...) vem no **fim** do log do Playwright, e o corte o escondia justamente ali ("...waiting for element to be visible, enabled and"). (O robô do Super ABC saiu da carga em 25/11/2026; o que vale para os robôs que restam continua valendo.)
 
 Os dois números, `LIMITE_DE_FALHAS_SEGUIDAS = 6` e `PAUSA_DA_SEGUNDA_RODADA = 60` (segundos), ficam no topo de `disjuntor.py`. Os testes: `python tests/test_disjuntor.py` (a regra), `tests/test_coletor_vtex.py` (a coleta pela API) e `tests/test_carga.py` (o robô e a carga).
+
+## Conferência de sanidade: a coleta veio, mas veio certa?
+
+Em 25/11/2026 o Atacadão passou a mandar o preço das frutas e verduras por outra unidade (a banana de R$ 3,79 foi para R$ 0,56). A carga **deu certo**: nenhum erro, itens de sobra. O site mostrou o preço errado por um dia, e nenhuma regra de falha enxerga isso, porque elas só veem o que quebra. A conferência vê o que vem **errado**.
+
+**O que faz.** Antes de gravar cada mercado, [`conferencia_da_carga.py`](../conferencia_da_carga.py) compara a coleta com o que está na tabela `produtos` (a carga de ontem, lida do banco, **só leitura**). Cada produto é reconhecido pelo id do mercado e, se ontem ele não tinha id (o modo antigo, ou o dia em que um coletor novo passa a trazer o id), pelo nome, como o [histórico](historico_de_precos.md) faz. Os termos que falharam nesta carga ficam fora da conta. São três sinais:
+
+| Sinal | Num dia normal (medido) | Aviso | **Barra** a gravação |
+|---|---|---|---|
+| itens de ontem que **sumiram** | até uns 3% | 10% ou mais | 25% ou mais |
+| preços que mudaram **3 vezes ou mais** (para cima ou para baixo), entre os itens em comum | até 5 itens (0,19%) | 8 itens e 0,3% | 15 itens e 0,8% |
+| preços que mudaram **mais de 30%** | até 4,3% (na Black Friday, 6,9%) | 10% ou mais | só avisa |
+
+Com menos de 200 itens de ontem, ou menos de 200 em comum, a conta não diz nada e esse sinal não é avaliado. Um reajuste pequeno e geral (o mercado sobe tudo 5%) não é sinal de erro e não conta.
+
+**De onde vêm os limites.** Do histórico real de 04/11 a 06/12/2026 (o [backup](backup.md) de 07/12): a quantidade de itens de um dia para o outro não passa de uns 2% quando a lista de termos não muda, e os itens novos por dia são no máximo 1,3%. O backtest rodou a conferência de cada dia contra o anterior, nos 4 mercados, em **124 combinações de mercado e dia**: só **5** foram sinalizadas, e todas são incidentes reais, o Atacadão de 25/11 (24 itens, 1,1%) e o de 26/11 (a correção, 20 itens, 0,9%), e o Super ABC de 24 a 27/11 (o robô que falhou e a troca de coletor). **Nenhum dia normal foi sinalizado**, nem a semana da Black Friday. A fotografia de cada dia foi reconstruída do histórico, então é uma aproximação; o script é [`tests/backtest_da_conferencia.py`](../tests/backtest_da_conferencia.py), para refazer a conta com um backup novo antes de mexer em qualquer limite.
+
+**Quando barra**, o mercado é tratado como "falhou", igual a uma coleta que caiu: **nada é gravado nem apagado** (o site segue com os preços de ontem daquele mercado), o dia entra no histórico como lacuna (não vira queda de preço), e a execução fica vermelha, com uma anotação `Carga barrada pela conferência (mercado)` que diz o que viu. Os outros mercados seguem normalmente. No log, a linha `🔎 Mercado: …` mostra os números de cada mercado, todo dia.
+
+**O que fazer quando barra:**
+
+1. **Olhe o que a conferência viu** (a anotação e a linha `🔎`). Se é um erro de verdade (o mercado mudou o formato, a coleta lê a unidade errada), corrija a coleta; a carga seguinte volta ao normal sozinha.
+2. **Se a mudança é de verdade** (tiramos termos da lista, o mercado trocou o catálogo, um coletor novo): Actions → **Carga diária de preços** → **Run workflow** → campo **conferencia** = `so_avisar`. Ele grava mesmo assim e deixa o aviso no log. (`desligada` nem confere: só para investigar.) A carga das 07:30 do cron-job.org usa sempre o padrão (`bloquear`), então a mudança de verdade pede uma execução à mão; depois dela, a base de comparação já é a nova.
+
+**Testar sem gravar** (`gravar` = `nao`): se a chave do banco estiver disponível, a conferência lê o banco (só lê) e mostra o que faria. Um mercado que seria barrado aparece como "NÃO atualizado" e a execução fica vermelha; nada é escrito.
+
+**Limites, sem enfeite:**
+
+- Ela compara com a carga de **ontem**. Um erro que muda os preços aos poucos (uns 5% por dia) ou um erro pequeno e espalhado não passa dos limites.
+- Só olha o preço de varejo.
+- Tirar termos da lista parece "sumiço" e barra: rode à mão com `so_avisar`.
+- Se a conferência não conseguir ler o banco, ela **só avisa** (`::warning`) e a carga segue como antes: a conferência nunca derruba uma carga que estava boa.
+
+Os testes: `python tests/test_conferencia_da_carga.py` (as regras nos limites exatos, a leitura do banco, o gancho na gravação e a carga inteira).
 
 ## Renovar o token
 

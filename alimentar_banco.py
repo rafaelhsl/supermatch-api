@@ -10,6 +10,11 @@ Quando uma parte da coleta falha, a carga não perde tudo nem grava dado duvidos
   "parcial" no histórico (produto que não apareceu não conta como "saiu");
 - falharam muitos, ou nada veio: não grava, mantém os dados antigos do mercado e a execução fica vermelha.
 
+Coletar sem erro não quer dizer coletar certo (em 25/11/2026 o Atacadão mandou o preço das frutas por outra unidade e a carga "deu certo"). Por isso, antes de
+gravar cada mercado, conferencia_da_carga.py compara a coleta com o que está no banco: se sumiu um quarto dos itens de ontem, ou 15 preços ou mais
+mudaram 3 vezes ou mais, o mercado é tratado como "falhou" (dados antigos mantidos, execução vermelha). CONFERENCIA_DA_CARGA=so_avisar grava mesmo assim
+(a mudança é de verdade); =desligada nem confere. Veja docs/carga_diaria.md.
+
 COLETA_POR_API=0 volta ao modo antigo (robôs com os 11 itens de ITENS_PARA_BUSCAR em todos os mercados, tudo ou nada). O Super ABC não tem
 mais robô: nesse modo os 11 itens dele também vêm pela API.
 """
@@ -29,6 +34,7 @@ from Scraper_Supernosso import buscar_no_supernosso
 from robos_comum import FalhaNoRobo, com_novas_tentativas
 from historico import RepositorioSupabase, hoje_em_brasilia, normalizar_nome, registrar_falha, registrar_mercado
 import coletor_vip
+import conferencia_da_carga
 import coletor_vtex
 import disjuntor
 
@@ -39,6 +45,8 @@ SUPABASE_URL = "https://gtdvgdfalpsrnefzyfgu.supabase.co"
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 # SEM_GRAVAR=1 roda a coleta e mostra o resumo sem tocar no banco (e sem precisar da chave)
 GRAVAR = os.environ.get("SEM_GRAVAR") != "1"
+# CONFERENCIA_DA_CARGA: "bloquear" (padrão: um mercado com mudança absurda não é gravado), "so_avisar" (grava e avisa) ou "desligada" (ver o topo deste arquivo)
+CONFERENCIA = conferencia_da_carga.modo_do_ambiente(os.environ.get("CONFERENCIA_DA_CARGA"))
 # COLETA_POR_API=0 volta ao modo antigo, só com robôs (ver o topo deste arquivo)
 COLETA_POR_API = os.environ.get("COLETA_POR_API", "1") != "0"
 # --------------------------------------------------------
@@ -112,6 +120,7 @@ class Coleta:
     motivos: list = field(default_factory=list)            # "'termo': motivo"
     tolerancia: float = TOLERANCIA_DE_TERMOS_COM_FALHA     # 0 = tudo ou nada
     status: str = ""
+    barrada: bool = False                                  # a coleta veio, mas a conferência da carga achou a mudança grande demais (conferencia_da_carga.py)
 
 
 def avaliar_coleta(produtos, termos_total, termos_falhos, tolerancia=TOLERANCIA_DE_TERMOS_COM_FALHA):
@@ -290,6 +299,26 @@ def gravar_mercado(banco, mercado, produtos, inicio, com_colunas_novas=True, ter
     apagar.execute()
 
 
+def conferir_a_coleta(leitor, mercado, coleta, com_colunas_novas=True):
+    """Compara a coleta com o que está em `produtos` (só leitura) e mostra o resultado. -> Conferencia, ou None se não deu para conferir.
+
+    Nunca derruba a carga: sem acesso ao banco, ou com qualquer erro, vira aviso e a gravação segue como antes.
+    """
+    if leitor is None:
+        print(f"   🔎 {mercado}: conferência não feita (sem acesso de leitura ao banco).")
+        return None
+    try:
+        antigos = conferencia_da_carga.ler_produtos_do_mercado(leitor, mercado, com_colunas_novas)
+        resultado = conferencia_da_carga.conferir(mercado, antigos, coleta.produtos, coleta.termos_falhos)
+    except Exception as erro:
+        print(f"::warning title=Conferência da carga não feita ({mercado})::{erro!r}")
+        return None
+    print(f"   🔎 {mercado}: {resultado.linha()}")
+    for aviso in resultado.avisos:
+        print(f"::warning title=Conferência da carga ({mercado})::{aviso}")
+    return resultado
+
+
 def anotar_historico(banco, mercado, dia, produtos=None, falha=None, status="ok"):
     """Grava a coleta no histórico de preços (docs/historico_de_precos.md). Nunca derruba a carga: se der erro, vira aviso.
 
@@ -306,9 +335,15 @@ def anotar_historico(banco, mercado, dia, produtos=None, falha=None, status="ok"
         print(f"::warning title=Histórico de preços não gravado ({mercado})::{erro!r}")
 
 
-def gravar_coletas(banco, coletas, inicio, dia):
+def gravar_coletas(banco, coletas, inicio, dia, leitor=None, modo=None):
     """Grava cada mercado conforme o status da coleta. -> {mercado: situação}, com situação em "atualizado", "parcial",
-    "falhou" ou "nao_gravado" (SEM_GRAVAR)."""
+    "falhou" ou "nao_gravado" (SEM_GRAVAR).
+
+    Antes de gravar, confere a coleta com o que está no banco (conferencia_da_carga.py) pelo `leitor` (sem `leitor`, vale o próprio `banco`; com SEM_GRAVAR e sem
+    nenhum dos dois, a conferência não é feita). `modo`: "bloquear" trata como falha o mercado que a conferência reprova, "so_avisar" grava e avisa, "desligada" não confere.
+    """
+    modo = modo or CONFERENCIA
+    leitor = banco if leitor is None else leitor
     situacoes = {}
     com_colunas_novas = colunas_novas_existem(banco) if banco is not None else True
     com_unidade = coluna_unidade_existe(banco) if banco is not None else True
@@ -332,6 +367,19 @@ def gravar_coletas(banco, coletas, inicio, dia):
                 anotar_historico(banco, mercado, dia, falha=coleta.motivos[0] if coleta.motivos else "coleta incompleta")
             situacoes[mercado] = "falhou"
             continue
+        conferencia = None if modo == "desligada" else conferir_a_coleta(leitor, mercado, coleta, com_colunas_novas)
+        if conferencia is not None and conferencia.graves:
+            texto = "; ".join(conferencia.graves)
+            if modo == "bloquear":
+                motivo = f"a conferência da carga barrou: {texto}"
+                coleta.status, coleta.barrada = "falhou", True
+                coleta.motivos.insert(0, motivo)
+                print(f"⛔ {mercado}: {motivo}. Os dados antigos desse mercado foram mantidos.")
+                if banco is not None:
+                    anotar_historico(banco, mercado, dia, falha=motivo)
+                situacoes[mercado] = "falhou"
+                continue
+            print(f"::warning title=Conferência da carga ({mercado}): mudança grande, gravada mesmo assim::{texto}")
         if banco is None:
             print(f"   (SEM_GRAVAR) {mercado}: {len(coleta.produtos)} itens não foram gravados.")
             situacoes[mercado] = "nao_gravado"
@@ -391,7 +439,9 @@ async def popular_banco():
 
     # --- GRAVAÇÃO: um mercado por vez ---
     banco = create_client(SUPABASE_URL, SUPABASE_KEY) if GRAVAR else None
-    situacoes = gravar_coletas(banco, coletas, inicio, dia)
+    # Num teste sem gravar a conferência ainda lê o banco (só lê), se houver chave: é assim que se vê, sem risco, o que ela diria da coleta de hoje.
+    leitor = banco if banco is not None else (create_client(SUPABASE_URL, SUPABASE_KEY) if SUPABASE_KEY else None)
+    situacoes = gravar_coletas(banco, coletas, inicio, dia, leitor)
 
     print("\n📊 RESUMO DA CARGA")
     texto_da_situacao = {"atualizado": "banco atualizado", "parcial": "banco atualizado (PARCIAL: dados antigos dos termos que falharam mantidos)",
@@ -404,7 +454,11 @@ async def popular_banco():
         if coleta.status == "falhou":
             falhou = True
             # Aparece em destaque na tela da execução no GitHub
-            print(f"::error title=Falha na coleta do {mercado}::{len(coleta.termos_falhos)} termo(s) com falha. Primeira: {(coleta.motivos or ['?'])[0]}")
+            if coleta.barrada:
+                print(f"::error title=Carga barrada pela conferência ({mercado})::{coleta.motivos[0]}. Se a mudança é de verdade, rode a carga de novo com o campo "
+                      f'"conferencia" = so_avisar (docs/carga_diaria.md).')
+            else:
+                print(f"::error title=Falha na coleta do {mercado}::{len(coleta.termos_falhos)} termo(s) com falha. Primeira: {(coleta.motivos or ['?'])[0]}")
         elif coleta.status == "parcial":
             print(f"::warning title=Coleta parcial do {mercado}::{len(coleta.termos_falhos)} de {coleta.termos_total} termos falharam ({', '.join(coleta.termos_falhos[:8])}). Primeira falha: {coleta.motivos[0]}")
     if falhou:
