@@ -10,6 +10,8 @@ Medido em 03/11/2026, comparando a coleta de 29/10 com a de agora: 19% dos produ
 
 ## As tabelas
 
+> O histórico é a única parte do banco que não se refaz. Há uma cópia semanal e um passo a passo de restauração em [`backup.md`](backup.md).
+
 | Tabela | O que guarda |
 |---|---|
 | `catalogo` | O produto com **identidade estável**: mercado, `chave_origem`, nome, e (para depois) código de barras, marca e categoria. Guarda o primeiro e o último dia em que foi visto e se está `ativo`. |

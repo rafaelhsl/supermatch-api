@@ -1,0 +1,51 @@
+name: Backup do histórico de preços
+
+# O Supabase gratuito não faz cópia de segurança, e o histórico de preços (catalogo, precos e coletas) não se refaz: um dia perdido não volta.
+# Toda semana (e quando se pedir, pelo botão "Run workflow") este trabalho lê as três tabelas, confere que leu todas as linhas e guarda os arquivos
+# como "artefato" desta execução, por 90 dias. Se algo não conferir, a execução fica vermelha e o GitHub avisa por e-mail. Veja docs/backup.md (inclusive como restaurar).
+# Só LÊ o banco. Não toca na tabela `produtos` (a carga a recria todo dia) nem na `uso_diario` (números de acesso; o artefato de um repositório público é visível).
+on:
+  schedule:
+    # domingo às 05:23 UTC (02:23 em Brasília): longe da carga das 07:30. O GitHub pode atrasar a execução agendada em horas, e tudo bem: o backup convive com uma carga em andamento (veja o grupo abaixo).
+    - cron: '23 5 * * 0'
+  workflow_dispatch:
+
+# Grupo PRÓPRIO, de propósito. No GitHub, quando duas execuções esperam no mesmo grupo, a mais nova cancela a mais antiga que está na fila: se o backup dividisse o grupo
+# `carga-diaria`, ele poderia cancelar, sem aviso, uma carga reserva que esperava a vez. A carga é mais importante que o backup. Se os dois rodarem ao mesmo tempo, o backup
+# aguenta (aceita linhas que entram durante a leitura e confere a contagem antes e depois); e o próximo backup semanal pega o que faltou.
+concurrency:
+  group: backup-do-historico
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  exportar:
+    name: Exportar catalogo, precos e coletas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - name: Puxando o código do projeto
+      uses: actions/checkout@v7
+
+    - name: Configurando o Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.11'
+
+    - name: Instalando a biblioteca do Supabase
+      run: pip install -r requirements-api.txt
+
+    - name: 💾 Lendo o banco e gravando os arquivos
+      env:
+        SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+      run: python backup_do_banco.py --pasta backup
+
+    - name: Guardando os arquivos (90 dias)
+      uses: actions/upload-artifact@v7
+      with:
+        name: backup-do-historico-${{ github.run_id }}
+        path: backup
+        retention-days: 90
+        if-no-files-found: error
