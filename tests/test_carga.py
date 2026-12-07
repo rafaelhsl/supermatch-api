@@ -46,6 +46,12 @@ class ConsultaFalsa:
     def limit(self, n):
         return self
 
+    def order(self, coluna):                                    # a conferência da carga lê `produtos` em páginas; este banco de mentira está vazio
+        return self
+
+    def range(self, a, b):
+        return self
+
     def eq(self, coluna, valor):
         self.filtros.append(("eq", coluna, valor))
         return self

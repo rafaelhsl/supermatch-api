@@ -21,7 +21,7 @@ Os três arquivos têm o mesmo conteúdo que já é público no site (nomes e pr
   - `catalogo.csv.gz`, `precos.csv.gz` e `coletas.csv.gz`: uma tabela cada, em CSV com cabeçalho, comprimido;
   - `manifesto.json`: quando foi gerado, quantas linhas e quais colunas tem cada tabela, e o SHA-256 de cada arquivo.
 - A pasta fica como **artefato** da execução (no fim da página da execução, em "Artifacts"), com o nome `backup-do-historico-<número da execução>`, por **90 dias**.
-- **Tamanho:** o histórico cresce uns 60 MB por ano no banco, e em CSV comprimido ocupa bem menos. O tamanho real de cada backup aparece ao lado do nome do artefato, na página da execução: vale olhar de vez em quando e, se crescer demais, falar disso antes de o GitHub reclamar.
+- **Tamanho:** o histórico cresce uns 60 MB por ano no banco, e em CSV comprimido ocupa bem menos. O primeiro backup de verdade (07/12/2026) tinha 13.556 produtos, 27.502 preços e 132 coletas, em uns **585 KB** compactados. O tamanho real de cada backup aparece ao lado do nome do artefato, na página da execução: vale olhar de vez em quando.
 - **Fila:** o backup tem fila própria (não divide a da carga diária, para nunca cancelar uma carga que espera a vez). Se os dois rodarem juntos, o backup aguenta: aceita linhas que entram durante a leitura.
 
 ## Como o backup se vigia
@@ -80,4 +80,4 @@ O que se restaura é o histórico (`catalogo`, `precos` e `coletas`). A tabela `
 
 - **O backup é de uma foto semanal.** Se o banco se perder no sábado, perdem-se até 6 dias de histórico: eles não voltam, mas a carga seguinte recomeça de onde a restauração parou (o buraco aparece no histórico como dia sem coleta).
 - **O arquivo não é criptografado.** Não precisa: só tem dados públicos de preço.
-- **Não substitui a conferência diária.** Se uma carga gravar dados errados, o backup da semana copia o erro. A conferência de sanidade da carga é outro assunto.
+- **Não substitui a conferência diária.** Se uma carga gravar dados errados, o backup da semana copia o erro. Quem tenta impedir que o dado errado entre é a [conferência de sanidade da carga](carga_diaria.md#conferência-de-sanidade-a-coleta-veio-mas-veio-certa).
