@@ -18,6 +18,7 @@ O site mostra um aviso de privacidade (rodapé "Privacidade e seus dados" e link
 | Netlify e Render | registros técnicos de acesso (IP e o que o provedor guarda) | são os provedores de hospedagem |
 | Memória da nossa API (limite de pedidos) | um **código embaralhado** do IP (com um sal aleatório que muda a cada reinício), por no máximo 1 minuto; **nunca é gravado nem vai para o log** | limitar quem dispara centenas de pedidos por segundo ([`seguranca_da_api.md`](seguranca_da_api.md)) |
 | Zoho Mail (o e-mail `contato@econolista.com.br`), **só se a pessoa escrever** | a mensagem e o endereço de quem escreveu | responder às dúvidas sobre os dados. O site não envia nada para lá: é a pessoa que manda o e-mail. O aviso diz onde a mensagem fica |
+| O mesmo e-mail, pelo botão **"Encontrou um erro?"** (rodapé e bandeirinha de cada produto), **só se a pessoa enviar** | o que ela escreveu e, se abriu pelo produto, **o produto, o preço de cada mercado e a data dos preços que estavam na tela**. **Nunca o CEP nem a cidade** | receber avisos de preço errado ou de defeito. O botão só abre o programa de e-mail dela com o texto pronto (`mailto:`): o site não faz pedido de rede nem guarda nada, e a janela mostra o que vai junto antes de ela enviar ([`site.md`](site.md#encontrou-um-erro-o-canal-para-avisar-de-um-preço-ou-de-um-erro)) |
 
 O banco (Supabase) **não recebe CEP**: só guarda produtos, preços e as somas por dia da medição de uso (`uso_diario`: dia, tipo e total; nada que identifique alguém).
 
@@ -53,6 +54,7 @@ Apaga todas as chaves `sm_...` do navegador e as da versão anterior do site (`u
 | "Quando você abre o histórico de preços de um produto, a API recebe só qual é o produto, sem CEP" | `tests/navegador/test_site_historico.py`: o pedido a `/historico` só tem o parâmetro `chaves` e não contém o CEP guardado |
 | "Apagar meus dados" apaga tudo | `tests/navegador/test_site_privacidade.py`: com `sm_*`, `user_*` e uma chave de outro site guardadas, sobra só a de fora |
 | o aviso abre do rodapé e da janela do CEP, cabe em 320 px, Esc fecha e o foco volta | o mesmo teste de navegador |
+| "O botão 'Encontrou um erro?' abre o seu programa de e-mail com um texto pronto: o que você escrever, o produto e os preços que estavam na tela e a data deles. O seu CEP e a sua cidade não vão. Nada sai do seu aparelho até você enviar o e-mail" | `tests/test_privacidade.js` (o texto; o código do botão não tem `fetch`, beacon, `window.open` nem navegação; o botão é um link `mailto:`), `tests/test_erro.js` (o CEP e a cidade não saem nem se vierem no contexto; a tela monta o contexto sem ler o CEP) e `tests/navegador/test_site_erro.py` (o e-mail decodificado não tem o CEP guardado nem a cidade; o site não pede nada para fora da API) |
 | "A Econolista é mantida por Rafael Lima" e o e-mail para dúvidas | `tests/test_privacidade.js` (o texto, o link e o `mailto`) e o teste de navegador (o e-mail aparece escrito, o link abre o e-mail com assunto e cabe em 320 px) |
 
 ## Quem responde

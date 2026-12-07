@@ -67,6 +67,10 @@ confere(/id="contatoEmail"/.test(dialogo), "o aviso tem o link do e-mail do resp
 confere(!/contato@econolista\.com\.br|contato%40|rafaelhsts|mailto:[^"'+]*@/.test(html), "o e-mail NÃO está escrito inteiro no HTML (é montado pelo script, contra quem varre páginas atrás de endereços), e o e-mail pessoal do responsável não está em lugar nenhum");
 confere(/CONTATO = \{ usuario: "contato", dominio: "econolista\.com\.br" \}/.test(script) && /"mailto:" \+ email/.test(script), "o script monta o mailto com o e-mail do domínio (contato@econolista.com.br)");
 confere(/fica no Zoho Mail, o serviço de e-mail do projeto, e só serve para responder a você/.test(texto), "o aviso diz onde ficam as mensagens enviadas ao e-mail do responsável (o provedor de e-mail)");
+confere(/O botão “Encontrou um erro\?” abre o seu programa de e-mail com um texto pronto: o que você escrever, o produto e os preços que estavam na tela e a data deles\. O seu CEP e a sua cidade não vão\. Nada sai do seu aparelho até você enviar o e-mail\./.test(texto), "o aviso diz o que o botão \"Encontrou um erro?\" leva no e-mail (o texto da pessoa, o produto, os preços e a data), que o CEP e a cidade não vão e que nada sai antes de ela enviar");
+const trechoDoErro = script.slice(script.indexOf("/* @erro-inicio */"), script.indexOf("/* @erro-fim */")) + (script.match(/const janelaErro = [\s\S]*?\n  janelaErro\.addEventListener\("close"[\s\S]*?\n  \}\);/) || [""])[0];
+confere(trechoDoErro.length > 1500 && !/fetch\(|sendBeacon|XMLHttpRequest|new Image\(|\.src\s*=|window\.open|location\.(href|assign|replace)\s*=/.test(trechoDoErro), "o \"Encontrou um erro?\" não faz nenhum pedido pela rede nem navega sozinho: só monta o link do e-mail, que a pessoa abre");
+confere(/id="erroEmail" href="#"/.test(html) && /\$\("erroEmail"\)\.href = m\.mailto/.test(script), "o botão \"Abrir meu e-mail\" é um link comum (mailto): o programa de e-mail dela é quem envia");
 
 // ---- o que fica no aparelho: só as chaves "sm_", e o botão apaga todas ----
 const chaves = new Set();
