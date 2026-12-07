@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 import json
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client, Client
 
@@ -17,6 +17,7 @@ from busca import buscar_detalhado, indexar, sem_acento
 from Comparador_inteligente import cruzar_multiplos_produtos
 from equivalencia import com_equivalencia, familias_equivalentes
 from historico import chave_do_produto, hoje_em_brasilia
+from limite_de_pedidos import LimiteDePedidos, limite_do_ambiente, segundos_para_esperar, visitante_do_pedido
 from medidor_de_uso import (MedidorDeUso, EVENTO_ABERTURA, EVENTO_ATUALIZACAO_DA_LISTA, EVENTO_BUSCA, EVENTO_BUSCA_SEM_RESULTADO, EVENTO_HISTORICO,
                             ORIGEM_DA_LISTA, ORIGEM_DO_SITE)
 from quedas import QuedasDoHistorico
@@ -42,6 +43,28 @@ async def ciclo_de_vida(_app):
 
 
 app = FastAPI(title="Motor de Comparação de Supermercados API", lifespan=ciclo_de_vida)
+
+# Limite de pedidos por visitante (limite_de_pedidos.py, docs/seguranca_da_api.md). A cota é larga: uma pessoa usando o site fica muito abaixo; o que ela barra é o jorro de um endereço só.
+# Dá para mudar no Render, sem mexer no código, pelas variáveis de ambiente LIMITE_DE_BUSCAS_POR_MINUTO e LIMITE_DE_HISTORICOS_POR_MINUTO (0 desliga).
+_limite_de_buscas = LimiteDePedidos(limite_do_ambiente("LIMITE_DE_BUSCAS_POR_MINUTO", 240))
+_limite_de_historicos = LimiteDePedidos(limite_do_ambiente("LIMITE_DE_HISTORICOS_POR_MINUTO", 120))
+_barrados = {"quantos": 0, "avisado_em": float("-inf")}
+
+
+def _limitar(limite):
+    """Dependência do FastAPI: deixa o pedido passar ou responde 429 (a resposta de erro ainda passa pelo CORS, então o navegador a lê). Os pedidos barrados não entram na medição de uso."""
+    def dependencia(request: Request):
+        quem = visitante_do_pedido(request.headers, request.client.host if request.client else "")
+        liberado, espera = limite.tentar(quem)
+        if liberado:
+            return
+        _barrados["quantos"] += 1
+        agora = time.monotonic()
+        if agora - _barrados["avisado_em"] >= 60:       # uma linha por minuto no máximo: um laço de pedidos não pode inundar o log
+            print(f"⛔ Limite de pedidos: {_barrados['quantos']} pedido(s) barrado(s) desde o último aviso (cota de {limite.maximo} por minuto por visitante)")
+            _barrados["quantos"], _barrados["avisado_em"] = 0, agora
+        raise HTTPException(status_code=429, detail="Muitos pedidos em pouco tempo. Espere um minuto e tente de novo.", headers={"Retry-After": segundos_para_esperar(espera)})
+    return dependencia
 
 app.add_middleware(
     CORSMiddleware,
@@ -252,7 +275,7 @@ def saude(origem: str = ""):
         _medidor.contar(EVENTO_ABERTURA)
     return {"status": "ok"}
 
-@app.get("/historico")
+@app.get("/historico", dependencies=[Depends(_limitar(_limite_de_historicos))])
 def historico_de_precos(chaves: str):
     """Os intervalos de preço (varejo) de até 8 produtos, para o gráfico do site.
 
@@ -272,7 +295,7 @@ def historico_de_precos(chaves: str):
     return {"hoje": hoje_em_brasilia().isoformat(), "produtos": [{"mercado": m, "chave": k, "intervalos": series[(m, k)]} for m, k in pares]}
 
 
-@app.get("/comparar")
+@app.get("/comparar", dependencies=[Depends(_limitar(_limite_de_buscas))])
 def buscar_e_comparar(cep: str, item: str, todos: bool = False, origem: str = ""):
     print(f"\n📡 API Recebeu pedido ULTRA-RÁPIDO! Item: '{item}' | CEP: '{cep_para_o_log(cep)}'")
 

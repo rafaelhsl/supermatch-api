@@ -15,7 +15,7 @@ A pessoa informa o CEP, busca os produtos, monta a lista e vê **o total em cada
 - **Selo "caiu X% em 7 dias"** a partir do histórico de preços, e **aviso de preço velho** quando uma coleta não veio.
 - **Só os mercados que entregam na cidade** da pessoa; avisa quando entregam só em parte dela.
 - **Privacidade:** sem cadastro, anúncios nem rastreadores; as fontes são hospedadas no próprio site. O uso é medido só em somas por dia, sem identificar ninguém ([`docs/uso_do_site.md`](docs/uso_do_site.md)). Veja [`docs/privacidade.md`](docs/privacidade.md).
-- **Segurança do site:** cabeçalhos que fazem o navegador cumprir a promessa de privacidade (o site só fala com a nossa API, a BrasilAPI e o ViaCEP; nada de fora roda): [`docs/seguranca.md`](docs/seguranca.md).
+- **Segurança do site:** cabeçalhos que fazem o navegador cumprir a promessa de privacidade (o site só fala com a nossa API, a BrasilAPI e o ViaCEP; nada de fora roda): [`docs/seguranca.md`](docs/seguranca.md). A API limita os pedidos por visitante ([`docs/seguranca_da_api.md`](docs/seguranca_da_api.md)).
 - **Nome e domínio:** Econolista, `econolista.com.br` (registrado em 27/11/2026). Veja [`docs/nome_e_dominio.md`](docs/nome_e_dominio.md).
 
 ## Como funciona
