@@ -1,11 +1,13 @@
-"""Confere os arquivos de bibliotecas: o da API cobre o que ela importa e não traz o Playwright; o completo cobre o projeto todo.
+"""Confere os arquivos de bibliotecas: o da API cobre o que ela importa, não traz o Playwright e tem todas as versões fixas; o completo cobre o projeto todo.
 
-Rodar com:  python tests/test_requirements.py   (não precisa instalar nada: só lê o código)
+Rodar com:  python tests/test_requirements.py   (lê o código e os arquivos; a conferência das dependências fixadas usa as bibliotecas instaladas, se houver)
 
 O Render instala `requirements-api.txt`; a carga diária do GitHub instala `requirements.txt`. Se alguém passar a importar na API um
 pacote que falta no primeiro, o deploy só quebra no Render, depois do merge. Este teste mostra isso antes.
 """
 import ast
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -34,6 +36,56 @@ def pacotes_do_arquivo(nome):
         else:
             pacotes.add(linha.split("==")[0].split(">")[0].split("<")[0].split("[")[0].strip().lower().replace("_", "-"))
     return pacotes
+
+
+def normaliza(nome):
+    return re.sub(r"[-_.]+", "-", nome).lower()
+
+
+def versoes_fixas(nome):
+    """({pacote: versão}, [linhas que não são `pacote==versão`]) de um requirements."""
+    fixas, soltas = {}, []
+    for linha in (RAIZ / nome).read_text(encoding="utf-8").splitlines():
+        linha = linha.split("#")[0].strip()
+        if not linha:
+            continue
+        achou = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9._-]*)==(\d+(?:\.\d+)*)", linha)
+        if not achou:
+            soltas.append(linha)
+        elif normaliza(achou[1]) in fixas:
+            soltas.append(f"{linha} (repetido)")
+        else:
+            fixas[normaliza(achou[1])] = achou[2]
+    return fixas, soltas
+
+
+def dependencias_das_instaladas(diretas):
+    """(nomes de tudo o que `diretas` exigem, direta e indiretamente, segundo o que está instalado; as `diretas` que não estão instaladas).
+
+    Segue os `Requires-Dist` de cada pacote instalado, só os que valem para este Python e este sistema e os dos extras pedidos
+    (`httpx[http2]`). Levanta ImportError se nem o `packaging` está instalado."""
+    from importlib import metadata
+    from packaging.requirements import Requirement
+
+    nomes, vistos, fila, nao_instaladas = set(), set(), [(normaliza(d), "") for d in diretas], []
+    while fila:
+        nome, extra = fila.pop()
+        if (nome, extra) in vistos:
+            continue
+        vistos.add((nome, extra))
+        nomes.add(nome)
+        try:
+            exigencias = metadata.requires(nome) or []
+        except metadata.PackageNotFoundError:
+            nao_instaladas.append(nome)
+            continue
+        for texto in exigencias:
+            exigencia = Requirement(texto)
+            if exigencia.marker is not None and not exigencia.marker.evaluate({"extra": extra}):
+                continue
+            fila.append((normaliza(exigencia.name), ""))
+            fila.extend((normaliza(exigencia.name), e) for e in exigencia.extras)
+    return nomes, sorted(set(nao_instaladas))
 
 
 def imports_externos(arquivo, vistos=None):
@@ -74,6 +126,26 @@ for modulo in sorted(LOCAIS):
     todos_os_externos |= imports_externos(modulo)
 confere(todos_os_externos <= tudo, f"requirements.txt não cobre o que o projeto importa (faltam: {sorted(todos_os_externos - tudo)})")
 confere("playwright" in tudo and "playwright" in todos_os_externos, "os robôs usam o Playwright, e o requirements.txt completo o traz")
+
+# as versões da API são fixas: todas as linhas do requirements-api.txt são `pacote==versão`, e a lista inclui o que os pacotes trazem
+fixas, soltas = versoes_fixas("requirements-api.txt")
+confere(not soltas, f"requirements-api.txt tem linha sem versão fixa (use `pacote==1.2.3`): {soltas}")
+confere(usados_pela_api <= set(fixas), f"a versão de {sorted(usados_pela_api - set(fixas))} não está fixa no requirements-api.txt")
+confere(len(fixas) > len(usados_pela_api), "o requirements-api.txt deveria fixar também o que as bibliotecas da API trazem (pip freeze), e só tem as diretas")
+
+# ... e a lista está completa: o que as bibliotecas instaladas exigem, direta e indiretamente, está todo fixado. Um pacote que
+# falta aqui o pip instalaria na versão mais nova do dia, e a fixação teria um furo. (Quando as bibliotecas não estão instaladas
+# na máquina de quem roda, a conferência é pulada; no GitHub, onde CI=true, elas sempre estão: pulá-la lá é falha.)
+try:
+    exigidas, nao_instaladas = dependencias_das_instaladas(sorted(usados_pela_api))
+except ImportError:
+    exigidas, nao_instaladas = None, sorted(usados_pela_api)
+if nao_instaladas and not os.environ.get("CI"):
+    print(f"(aviso: {nao_instaladas} não estão instaladas aqui; a conferência das dependências fixadas foi pulada)")
+else:
+    confere(not nao_instaladas, f"as bibliotecas da API deveriam estar instaladas para conferir as dependências; faltam: {nao_instaladas}")
+    if exigidas is not None and not nao_instaladas:
+        confere(exigidas <= set(fixas), f"requirements-api.txt não fixa o que as bibliotecas da API trazem (faltam: {sorted(exigidas - set(fixas))}); rode o pip freeze de novo")
 
 # a versão do Python que o Render usa
 versao = (RAIZ / ".python-version").read_text(encoding="utf-8").strip()

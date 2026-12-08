@@ -1,7 +1,50 @@
 # Só o que a API (api_supabase.py) importa, direta ou indiretamente. É o que o Render instala:
 # build command `pip install -r requirements-api.txt`. Os robôs e a carga do GitHub usam o requirements.txt.
 # tests/test_requirements.py confere que este arquivo cobre os imports da API e não traz o Playwright.
-fastapi
-uvicorn
-supabase
-thefuzz
+#
+# AS VERSÕES SÃO FIXAS (desde 08/12/2026): cada publicação do Render e cada carga instalam exatamente estas, e não "a mais
+# nova do dia". Sem isso, uma biblioteca que lança versão nova pode quebrar a API na próxima publicação, sem ninguém ter
+# mexido no código. A lista inteira está aqui, inclusive o que as quatro bibliotecas de cima trazem (pip só fixa o que é pedido).
+# tests/test_requirements.py falha se uma linha não tiver `==` ou se faltar alguma dependência. Como atualizar: docs/render.md.
+
+# o que a API importa
+fastapi==0.165.2
+uvicorn==0.56.0
+supabase==2.34.1
+thefuzz==0.22.1
+
+# o que essas bibliotecas trazem (versões que o pip escolhia no dia 08/12/2026, testadas em Python 3.11 e 3.14)
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.1
+deprecation==2.1.0
+h11==0.16.0
+h2==4.4.1
+hpack==4.2.0
+httpcore==1.0.9
+httpx==0.28.1
+hyperframe==6.1.0
+idna==3.21
+multidict==7.2.1
+opentelemetry-api==1.46.1
+packaging==26.4
+postgrest==2.34.1
+propcache==0.5.4
+pycparser==3.12
+pydantic==2.14.4
+pydantic-core==2.50.5
+pyjwt==2.15.1
+rapidfuzz==3.14.7
+realtime==2.34.1
+starlette==1.10.0
+storage3==2.34.1
+supabase-auth==2.34.1
+supabase-functions==2.34.1
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+websockets==15.0.1
+yarl==1.25.1
