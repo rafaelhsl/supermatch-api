@@ -1,6 +1,6 @@
-# Segurança da API: limite de pedidos
+# Segurança da API: limite de pedidos, custo de cada busca, log e CORS
 
-A API (`api_supabase.py`, no Render) é pública: aceita pedidos de qualquer endereço (CORS aberto), porque o site é só um dos clientes possíveis. O servidor gratuito do Render é pequeno. Um visitante, ou um robô, disparando centenas de buscas por segundo o deixaria lento para todos. Desde 07/12/2026 cada visitante tem uma **cota de pedidos por minuto**; passou dela, recebe `429 Muitos pedidos` e, no cabeçalho `Retry-After`, quantos segundos esperar. (Os cabeçalhos de segurança do site estão em [`seguranca.md`](seguranca.md).)
+A API (`api_supabase.py`, no Render) é pública: aceita pedidos de qualquer endereço (CORS aberto, só para ler: veja "Quem pode chamar a API"), porque o site é só um dos clientes possíveis. O servidor gratuito do Render é pequeno. Um visitante, ou um robô, disparando centenas de buscas por segundo o deixaria lento para todos. Desde 07/12/2026 cada visitante tem uma **cota de pedidos por minuto**; passou dela, recebe `429 Muitos pedidos` e, no cabeçalho `Retry-After`, quantos segundos esperar. (Os cabeçalhos de segurança do site estão em [`seguranca.md`](seguranca.md).)
 
 ## A cota
 
@@ -31,8 +31,39 @@ No painel do Render, em **Environment** do serviço, crie (ou mude) as variávei
 
 **Quando mexer:** se, depois do lançamento, aparecer a mensagem "⛔ Limite de pedidos" no log do Render **sem** haver abuso (uma rede grande dividindo um endereço), suba a cota. Se um robô estiver derrubando o servidor e a cota atual não bastar, desça.
 
+## O custo de cada busca (o teto de palavras)
+
+**A cota conta pedidos, não o custo de cada um.** Em 08/12/2026, numa revisão de segurança, uma única busca de 8 mil caracteres (`item=a a a a ...`, 4 mil vezes) levou **13 s** no servidor, contra 0,6 s de uma busca normal, e devolveu 294 KB. A conta da busca passa pelo catálogo inteiro uma vez **por palavra** (cerca de 13.500 produtos), e de novo em cada produto achado: com milhares de palavras, são dezenas de milhões de comparações. Como o Python executa uma coisa de cada vez dentro do servidor (o plano gratuito do Render é pequeno), poucos pedidos assim, **muito abaixo da cota de 240 por minuto**, deixariam a API lenta para todo mundo.
+
+O conserto está em `palavras_da_busca` (`busca.py`), e não muda nenhuma busca de verdade:
+
+- **palavra repetida sai** ("arroz arroz" busca "arroz"): a conta é "o produto tem todas as palavras", então repetir não muda o resultado (`tests/test_seguranca_da_api.py` confere que os resultados são os mesmos);
+- **no máximo 10 palavras** (`MAXIMO_DE_PALAVRAS_DA_BUSCA`; uma busca de verdade tem de 1 a 6) e **no máximo 200 caracteres** (`MAXIMO_DE_CARACTERES_DA_BUSCA`): o que passa disso é ignorado. A repetição é tirada **antes** do teto, para 30 "x" não gastarem o teto.
+
+Depois do conserto, a mesma busca de 8 mil caracteres leva centésimos de segundo (o teste exige menos de 0,5 s num catálogo de 13.500 produtos; antes dava 2,6 s no computador de desenvolvimento e 13 s no Render). O teto de 400 produtos por resposta (`LIMITE_DE_RESULTADOS`) é de antes e cuida do custo do agrupamento.
+
+## O que o log do servidor recebe (o termo buscado)
+
+O parâmetro `item` é livre: qualquer um chama a API. Se ele fosse escrito como veio, quem chamasse poderia **forjar linhas no log do Render** (um `\n` seguido de "⛔ Limite de pedidos: ..." ou de "🔍 ...") ou mandar um texto de milhares de caracteres para ele. `termo_para_o_log` (em `api_supabase.py`, irmã de `cep_para_o_log`) escreve o termo **numa linha só**, sem caracteres de controle (como o ESC, que mexe no terminal) e com **no máximo 80 caracteres** (79 e "…"). As duas linhas que citam o termo ("📡 API Recebeu pedido..." e "🔍 '...': N produtos encontrados") o usam, e `tests/test_seguranca_da_api.py` falha se um `print` novo escrever `{item}` cru. O aviso de privacidade segue valendo: o termo buscado fica no log por 7 dias, agora truncado. O log de acesso do uvicorn escreve o endereço **codificado** (um `\n` aparece como `%0A`), então ele não permite forjar linhas.
+
+## Quem pode chamar a API (CORS)
+
+A API não tem login nem cookie, e é aberta de propósito a qualquer site que queira **ler** (`Access-Control-Allow-Origin: *`, sem credenciais). Desde 08/12/2026 o CORS autoriza só **GET, HEAD e OPTIONS**: a API não tem POST, PUT nem DELETE (respondem 405), então não há por que autorizar um site de fora a tentá-los. Antes, a resposta ao "posso?" do navegador listava todos os métodos.
+
+## Revisão de segurança de 08/12/2026: o que foi conferido
+
+Conferido no ar (somente leitura) e **sem problema**: cabeçalhos do site e a política de conteúdo (iguais ao `netlify.toml`), `robots.txt`, `sitemap.xml`, página 404 (status 404), `www` e `http` redirecionando para `https://econolista.com.br/`; `Strict-Transport-Security` do Netlify; o banco responde 401 a quem não manda chave (RLS ligado e sem políticas nas tabelas: [`banco_de_dados.md`](banco_de_dados.md)); GitHub com **varredura de segredos e bloqueio de envio de segredos ligados** (0 alertas), `main` protegida (os 4 testes são obrigatórios, vale para administradores, sem `force push`), permissão padrão do token das Actions só de leitura, nenhum `pull_request_target`; **nenhuma chave** (formato JWT, `sb_secret_`, `sb_publishable_`) em nenhum dos 259 commits do histórico; sem vulnerabilidades conhecidas nas bibliotecas da API (`pip-audit`).
+
+**Aceito de propósito:**
+
+- as páginas `/docs`, `/redoc` e `/openapi.json` da API estão abertas (padrão do FastAPI). Listam só `/comparar`, `/historico` e `/saude`, que já estão neste repositório público; não dão acesso a nada que um `curl` não dê;
+- a API não manda os cabeçalhos `X-Content-Type-Options` etc.: ela só devolve JSON e quem a consome é o `fetch` do site;
+- `'unsafe-inline'` na política de conteúdo do site (explicado em [`seguranca.md`](seguranca.md));
+- as bibliotecas da API **não têm versão fixa** (`requirements-api.txt`): o Render instala a mais nova a cada publicação. Fixar daria previsibilidade, mas exige manter as versões em dia; decisão em aberto.
+
 ## Testes
 
 - `tests/test_limite_de_pedidos.py` (16 testes): a cota e a janela deslizante (com um relógio de teste), a tabela com teto, a trava entre linhas de execução (as 8 linhas juntas nunca passam da cota), quem é o visitante (e que o IP não aparece no código), a variável de ambiente e, na API de verdade (pedidos HTTP simulados, sem servidor): o 429 com `Retry-After` e CORS, outro visitante não afetado, `/saude` sem limite, o pedido barrado fora da medição de uso e o IP fora do log. Nele um erro real foi achado e corrigido (a poda da tabela cheia apagava o visitante novo antes de ele gastar o primeiro pedido).
 - 17 mutações do módulo (tirar a trava, errar `>=`, derrubar o visitante errado, não embaralhar o IP...) foram feitas à mão; todas reprovaram.
 - `tests/navegador/test_site_limite.py`: a mensagem do site no 429 (e que ela não aparece no 500).
+- `tests/test_seguranca_da_api.py` (7 testes): palavra repetida e teto de palavras e de caracteres (e que os resultados das buscas normais não mudam), a busca de 8 mil caracteres em menos de 0,5 s num catálogo de 13.500 produtos, o termo do log (uma linha, sem controle, 80 caracteres; uma tentativa de forjar a linha do limite de pedidos não aparece no log) e o CORS (GET e HEAD liberados; POST, PUT, DELETE e PATCH recusados no "posso?"; sem credenciais). As mutações do `busca.py` e do `api_supabase.py` (tirar o teto, a repetição, o filtro de controle, voltar o `allow_methods=["*"]`...) foram feitas numa cópia; todas reprovam.
