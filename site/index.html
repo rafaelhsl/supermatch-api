@@ -314,17 +314,9 @@ dialog::backdrop { background: rgba(24, 40, 72, .6); }
 .produto .achou-erro { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: 0 -10px 0 auto; padding: 0; background: none; border: 0; border-radius: 50%; color: var(--tinta-2); cursor: pointer; }
 .produto .achou-erro:hover { color: var(--tinta); background: var(--sol-claro); }
 .rodape-links { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
-a.botao { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.botao.sol[aria-disabled="true"] { background: var(--linha); color: var(--tinta-2); cursor: not-allowed; }
 .janela .campo { display: block; margin: 4px 0 6px; font-weight: 700; font-size: 15px; color: var(--tinta); }
-.janela textarea { display: block; width: 100%; min-height: 112px; border: 2px solid var(--tinta); border-radius: 16px; padding: 12px 14px; font: 400 16px/1.45 var(--texto); color: var(--tinta); resize: vertical; }
-.janela .erro-sobre { margin: 0 0 12px; font-size: 14px; }
-.janela .erro-sobre strong { color: var(--tinta); font-weight: 600; overflow-wrap: anywhere; }
-.janela .erro-dica { min-height: 1.5em; margin: 6px 0 0; font-size: 14px; }
-.janela .vai-junto { margin: 6px 0 14px; font-size: 14px; color: var(--tinta-2); }
-.janela .vai-junto summary { cursor: pointer; font-weight: 600; color: var(--tinta); padding: 6px 0; }
-.janela .vai-junto p { margin: 4px 0 8px; white-space: pre-line; overflow-wrap: anywhere; }
-.janela .link:disabled { color: var(--tinta-2); text-decoration: none; cursor: not-allowed; }
+.janela .erro-detalhes { margin: 0 0 12px; padding: 12px 14px; background: #fff; border: 1px solid var(--linha); border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--tinta); white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+.janela .erro-envie { margin: 12px 0 0; }
 .janela .erro-aviso { min-height: 1.5em; margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--tinta); }
 .janela-grafico { width: min(640px, 100%); }
 .janela-grafico .hist-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -517,7 +509,7 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
     <p>O Netlify, que entrega este site, e o Render, que roda a nossa API, guardam registros técnicos de acesso, como o endereço IP.</p>
     <h3>Quem responde por isto</h3>
     <p>A Econolista é mantida por <strong>Rafael Lima</strong>. Para tirar dúvidas sobre os seus dados, escreva para <a id="contatoEmail" href="#" class="link-contato">o e-mail do responsável</a>. A mensagem que você enviar fica no Zoho Mail, o serviço de e-mail do projeto, e só serve para responder a você.</p>
-    <p>O botão “Encontrou um erro?” abre o seu programa de e-mail com um texto pronto: o que você escrever, o produto e os preços que estavam na tela e a data deles. O seu CEP e a sua cidade não vão. Nada sai do seu aparelho até você enviar o e-mail.</p>
+    <p>O botão “Encontrou um erro?” de cada produto mostra o nome do produto, os preços que estavam na tela e a data deles, para você copiar e mandar por e-mail. O site não envia nada: só você, pelo seu programa de e-mail. O seu CEP e a sua cidade não entram nesses detalhes.</p>
     <div class="acoes">
       <button class="botao vazado" type="button" id="apagarMeusDados">Apagar meus dados deste aparelho</button>
       <button class="botao sol" type="button" id="fecharPrivacidade">Fechar</button>
@@ -528,18 +520,18 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
 <dialog id="janelaErro" aria-labelledby="tituloErro">
   <div class="janela">
     <h2 id="tituloErro">Encontrou um erro?</h2>
-    <p>Conte o que viu de errado: um preço diferente do site do mercado, produtos misturados, uma tela que não funciona. A mensagem chega direto a quem mantém o site.</p>
-    <p class="erro-sobre" id="erroSobre" hidden>Sobre: <strong id="erroProduto"></strong></p>
-    <label class="campo" for="erroTexto">O que está errado?</label>
-    <textarea id="erroTexto" rows="4" placeholder="Por exemplo: no site do mercado o preço é R$ 4,99."></textarea>
-    <p class="erro-dica" id="erroDica" role="status"></p>
-    <details class="vai-junto"><summary>O que vai junto com a sua mensagem</summary><p id="erroJunto"></p><p>O seu CEP e a sua cidade não vão. Nada sai do seu aparelho até você enviar o e-mail.</p></details>
+    <p id="erroIntroGeral">Conte o que viu de errado: um preço diferente do site do mercado, produtos misturados, uma tela que não funciona.</p>
+    <p id="erroIntroProduto" hidden>Copie os detalhes do produto, cole num e-mail e conte o que viu de errado.</p>
+    <div id="erroDetalhes" hidden>
+      <h3 class="campo">Detalhes do produto</h3>
+      <p class="erro-detalhes" id="erroJunto"></p>
+    </div>
+    <p class="erro-envie"><span id="erroVerbo">Escreva para</span> <a class="link-contato" id="erroEmail" href="#"></a>.</p>
     <div class="acoes">
       <button class="botao vazado" type="button" id="fecharErro">Fechar</button>
-      <a class="botao sol" id="erroEmail" href="#" aria-disabled="true">Abrir meu e-mail</a>
+      <button class="botao sol" type="button" id="erroCopiar" hidden>Copiar detalhes</button>
     </div>
-    <p class="privacidade-curta">O e-mail não abriu? <button type="button" class="link" id="erroCopiar" disabled>Copie a mensagem</button> e envie para <span class="link-contato" id="erroEndereco"></span>.</p>
-    <p class="erro-aviso" id="erroAviso" role="status"></p>
+    <p class="erro-aviso" id="erroAviso" role="status" hidden></p>
   </div>
 </dialog>
 
@@ -814,14 +806,10 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
   /* @ocultos-fim */
 
   /* @erro-inicio */
-  // "Encontrou um erro?": monta o e-mail que a pessoa envia. Nada sai do aparelho até ela mandar a mensagem; a janela mostra o texto, o assunto e o que vai junto.
-  // O que vai junto é só o que está na tela (produto, preços e a data deles). O CEP e a cidade nunca entram: esta função nem recebe esses dados.
-  const ERRO_MAXIMO = 600;      // caracteres que a pessoa pode escrever: o e-mail abre por um link, e alguns programas de e-mail cortam links muito longos
-  const ERRO_MINIMO = 3;        // com menos que isso a mensagem não diz o que está errado
+  // "Encontrou um erro?": monta os detalhes do produto que a pessoa copia e cola no e-mail dela, e o assunto do e-mail. O site não envia nada.
+  // O que entra é só o que estava na tela (produto, preços e a data deles). O CEP e a cidade nunca entram: esta função nem recebe esses dados.
   const limpoDoErro = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
-  const textoDoErro = (s) => String(s == null ? "" : s).replace(/\r\n?/g, "\n").trim().slice(0, ERRO_MAXIMO).trim();
-  const erroPronto = (texto) => textoDoErro(texto).length >= ERRO_MINIMO;
-  function mensagemDeErro(c, texto, email) {
+  function detalhesDoErro(c, email) {
     c = c || {};
     const produto = limpoDoErro(c.produto);
     const junto = [];
@@ -833,12 +821,7 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
     const precosDe = limpoDoErro(c.precosDe);
     if (precosDe) junto.push("Preços de " + precosDe);
     const assunto = "Econolista: " + (produto ? "erro em " + (produto.length > 70 ? produto.slice(0, 69).trim() + "…" : produto) : "encontrei um erro");
-    const corpo = textoDoErro(texto) + (junto.length ? "\n\n---\nDados que estavam na tela (sem o seu CEP):\n" + junto.join("\n") : "");
-    return {
-      assunto, corpo, junto,
-      mailto: "mailto:" + email + "?subject=" + encodeURIComponent(assunto) + "&body=" + encodeURIComponent(corpo.replace(/\n/g, "\r\n")),
-      copia: "Para: " + email + "\nAssunto: " + assunto + "\n\n" + corpo,
-    };
+    return { assunto, junto, copia: junto.join("\n"), mailto: "mailto:" + email + "?subject=" + encodeURIComponent(assunto) };
   }
   /* @erro-fim */
 
@@ -1425,7 +1408,7 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
     definirCep, definirModo, alternarSecao, alternarMercado, limparFiltros, buscar, adicionar, alterarQtd, remover, limparLista, qtdNaLista, comparar, esquecerTudo, atualizarPrecosDaLista, carregarHistorico,
     notasDaBusca: () => notasDaBusca(estado.busca, new Set(mercadosAtivos().map((m) => m.id))),
     util: { listaEmPalavras, moeda, partesPreco, formatarCep, semAcento, precoUnitario, opcaoDoMercado, esc, preservarFoco, nomeBonito, nomeDoGrupo, dataHora, quedaDaOpcao, porQuilo, grupoPorQuilo, passoDaLista, quantidadeNaLista, textoDasQuantidades, semPesoDaPorcao, nomeDaOpcao, avisoDePrecoVelho,
-      diaDoIso, dataDoDia, montarSerie, marcasDeData, escalaDePrecos, caminhoEmDegraus, espalharRotulos, precoNoDia, situacaoDaSerie, fraseDoGrafico, mensagemDeErro, erroPronto, ERRO_MAXIMO },
+      diaDoIso, dataDoDia, montarSerie, marcasDeData, escalaDePrecos, caminhoEmDegraus, espalharRotulos, precoNoDia, situacaoDaSerie, fraseDoGrafico, detalhesDoErro },
   };
 })();
 </script>
@@ -1897,11 +1880,10 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
   const email = CONTATO.usuario + "@" + CONTATO.dominio;
   $("contatoEmail").href = "mailto:" + email + "?subject=" + encodeURIComponent("Econolista: privacidade");
   $("contatoEmail").textContent = email;
-  // ---- "Encontrou um erro?": a janela monta o e-mail com o texto da pessoa e o que estava na tela (nada vai para a rede; ela envia pelo programa de e-mail dela) ----
-  const janelaErro = $("janelaErro"), campoErro = $("erroTexto");
+  // ---- "Encontrou um erro?": a janela mostra os detalhes do produto para copiar e o e-mail para onde mandar (nada vai para a rede; quem envia é a pessoa, pelo e-mail dela) ----
+  const janelaErro = $("janelaErro");
   const erro = { contexto: {}, foco: "" };
-  campoErro.maxLength = U.ERRO_MAXIMO;
-  $("erroEndereco").textContent = email;
+  $("erroEmail").textContent = email;
   const contextoDoProduto = (g) => ({
     produto: U.nomeDoGrupo(g), equivalente: !!g.equivalente, precosDe: U.dataHora(S.estado.busca.atualizadoEm),
     linhas: S.mercadosAtivos().map((m) => {
@@ -1909,34 +1891,29 @@ a.botao { display: inline-flex; align-items: center; justify-content: center; te
       return { mercado: m.nome, preco: o ? U.moeda(o.preco_varejo) + (U.porQuilo(o) ? "/kg" : "") : "", nome: o && (g.equivalente || U.nomeDaOpcao(o) !== U.nomeDoGrupo(g)) ? U.nomeDaOpcao(o) : "" };
     }),
   });
-  function desenharErro() {
-    const m = U.mensagemDeErro(erro.contexto, campoErro.value, email), pronto = U.erroPronto(campoErro.value);
-    $("erroEmail").href = m.mailto;
-    $("erroEmail").setAttribute("aria-disabled", String(!pronto));
-    $("erroCopiar").disabled = !pronto;
-    $("erroJunto").textContent = m.junto.length ? m.junto.join("\n") : "Nada além do texto que você escrever.";
-    $("erroDica").textContent = pronto ? "" : "Escreva o que está errado para liberar o botão.";
-    $("erroAviso").textContent = "";
-  }
   function abrirErro(g, botao) {
     erro.contexto = g ? contextoDoProduto(g) : {};
     erro.foco = botao && botao.dataset.foco ? botao.dataset.foco : "";                // para devolver o foco ao botão ao fechar
-    $("erroSobre").hidden = !erro.contexto.produto;
-    $("erroProduto").textContent = erro.contexto.produto || "";
-    campoErro.value = "";
-    desenharErro();
+    const d = U.detalhesDoErro(erro.contexto, email), comProduto = d.junto.length > 0;
+    $("erroIntroGeral").hidden = comProduto;
+    $("erroIntroProduto").hidden = !comProduto;
+    $("erroDetalhes").hidden = !comProduto;
+    $("erroCopiar").hidden = !comProduto;
+    $("erroJunto").textContent = d.copia;
+    $("erroVerbo").textContent = comProduto ? "Depois, envie para" : "Escreva para";
+    $("erroEmail").href = d.mailto;
+    $("erroAviso").hidden = true;
+    $("erroAviso").textContent = "";
     if (!janelaErro.open) janelaErro.showModal();
-    campoErro.focus();
+    (comProduto ? $("erroCopiar") : $("fecharErro")).focus();
   }
-  campoErro.addEventListener("input", desenharErro);
-  $("erroEmail").addEventListener("click", (ev) => { if (!U.erroPronto(campoErro.value)) ev.preventDefault(); });
   $("erroCopiar").addEventListener("click", async () => {
-    if (!U.erroPronto(campoErro.value)) return;
+    $("erroAviso").hidden = false;
     try {
-      await navigator.clipboard.writeText(U.mensagemDeErro(erro.contexto, campoErro.value, email).copia);
-      $("erroAviso").textContent = "Mensagem copiada. Cole no seu e-mail.";
+      await navigator.clipboard.writeText(U.detalhesDoErro(erro.contexto, email).copia);
+      $("erroAviso").textContent = "Detalhes copiados. Cole no seu e-mail.";
     } catch (e) {
-      $("erroAviso").textContent = "Não deu para copiar. Escreva para " + email + ".";
+      $("erroAviso").textContent = "Não deu para copiar. Selecione o texto acima, copie e cole no e-mail.";
     }
   });
   $("fecharErro").addEventListener("click", () => janelaErro.close());

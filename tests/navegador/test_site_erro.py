@@ -1,14 +1,16 @@
-"""O "Encontrou um erro?": o link do rodapé e a bandeirinha de cada produto abrem uma janela que monta o e-mail da pessoa (o texto dela e o que estava na tela, sem o CEP).
+"""O "Encontrou um erro?": o link do rodapé e a bandeirinha de cada produto abrem uma janela. A do produto mostra os "Detalhes do produto" (produto, preço de cada mercado e a data
+dos preços) para a pessoa copiar e colar no e-mail dela; a do rodapé traz só a frase "Conte o que viu de errado..." e o e-mail. Não há caixa de texto, o site não envia nada
+e o CEP e a cidade nunca entram.
 
 Rodar com:  python tests/navegador/test_site_erro.py   (precisa do Playwright e do Chromium: veja docs/testes.md)
 
 O que se confere, no celular e no desktop, com a API de mentira (o próprio teste responde a /comparar):
-- o rodapé tem a frase de independência e o link; o link abre a janela, com o foco no campo de texto, e o foco volta ao link ao fechar;
+- o rodapé tem a frase de independência e o link; o link abre a janela do rodapé (só a frase e o e-mail, sem detalhes, sem botão de copiar) e o foco volta ao link ao fechar;
 - cada produto tem a sua bandeirinha (44 px, dentro do cartão, junto do botão do gráfico quando ele existe), com o nome do produto no rótulo;
-- com o campo vazio o botão "Abrir meu e-mail" está desligado (aria-disabled), o clique não faz nada e "Copie a mensagem" está desligado;
-- ao escrever, o botão liga e o link mailto leva o assunto e o texto: produto, preço de cada mercado, "não vende" e a data dos preços, e NUNCA o CEP nem a cidade;
-- o limite de 600 caracteres, o botão de copiar (com e sem permissão da área de transferência), Esc e "Fechar";
-- nada de rolagem horizontal, a janela cabe na tela, e nenhum erro no console.
+- a bandeirinha abre os "Detalhes do produto" com o preço de cada mercado, "não vende" e a data dos preços, e NUNCA o CEP nem a cidade; a janela não fala de CEP, cidade nem aparelho;
+- "Copiar detalhes" leva à área de transferência exatamente o que a janela mostra (com e sem permissão), e o aviso aparece e some;
+- o e-mail é um link comum (mailto:) com o assunto; Esc e "Fechar" fecham e o foco volta ao botão de origem, inclusive se o cartão foi redesenhado;
+- nada de rolagem horizontal, a janela cabe na tela, nenhum pedido para fora da API e nenhum erro no console.
 """
 import asyncio
 import json
@@ -21,6 +23,9 @@ from _comum import SAIDA, URL  # noqa: E402  (tests/navegador/_comum.py)
 
 falhas, ok = [], 0
 CEP, CIDADE = "30130010", "Belo Horizonte/MG"
+FRASE = "Conte o que viu de errado: um preço diferente do site do mercado, produtos misturados, uma tela que não funciona."
+DETALHES_1 = "Produto: Arroz Branco Tipo 1 Camil 5kg\nApoio Entrega: R$ 26,10\nAtacadão: R$ 24,90\nSupernosso: R$ 27,50\nSuper ABC: não vende\nPreços de 07/12 às 08:00"
+DETALHES_2 = "Produto: Feijão Carioca Kicaldo 1kg\nApoio Entrega: R$ 7,40\nAtacadão: não vende\nSupernosso: R$ 7,90\nSuper ABC: não vende\nPreços de 07/12 às 08:00"
 
 
 def confere(cond, texto):
@@ -40,7 +45,7 @@ def opcao(mercado, nome, preco, chave=None):
 
 
 GRUPOS = [
-    # 1º: com o gráfico (chave_historico) em dois mercados; o Super ABC não vende
+    # 1º: com o gráfico (chave_historico) em três mercados; o Super ABC não vende
     {"produto_base": "Arroz Branco Tipo 1 Camil 5kg", "vencedor_preco_baixo": "Atacadao", "opcoes_de_compra": [
         opcao("Atacadao", "Arroz Branco Tipo 1 Camil 5kg", 24.9, "v:111"), opcao("Apoio Entrega", "Arroz Branco Tipo 1 Camil 5kg", 26.1, "v:222"), opcao("Supernosso", "Arroz Branco Tipo 1 Camil 5kg", 27.5, "v:333")]},
     # 2º: sem gráfico
@@ -52,7 +57,11 @@ def decodificar(href):
     """Do link mailto: devolve (endereço, assunto, corpo) como o programa de e-mail os mostra."""
     u = urlparse(href)
     q = parse_qs(u.query, keep_blank_values=True)
-    return unquote(u.path), q.get("subject", [""])[0], q.get("body", [""])[0].replace("\r\n", "\n")
+    return unquote(u.path), q.get("subject", [""])[0], q.get("body", [None])[0]
+
+
+def limpo(texto):
+    return " ".join(texto.split())
 
 
 async def rodar():
@@ -83,52 +92,39 @@ async def rodar():
             await pg.reload()
             await pg.wait_for_timeout(700)
 
-            # o mailto não pode abrir de verdade (no teste não há programa de e-mail): olha se o clique seria cancelado e cancela sempre
+            # a área de transferência: guarda o que o site copiar (e deixa recusar, para o aviso de falha)
+            await pg.evaluate("""() => { window.__copiado = null; window.__copiaFalha = false;
+                Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { if (window.__copiaFalha) return Promise.reject(new Error('sem permissão')); window.__copiado = t; return Promise.resolve(); } } }); }""")
+            # o link de e-mail não pode abrir de verdade (no teste não há programa de e-mail): vê se o site cancelaria o clique e cancela sempre
             await pg.evaluate("""() => {
                 window.__cliques = [];
                 window.addEventListener('click', (ev) => { const a = ev.target.closest && ev.target.closest('#erroEmail'); if (a) { window.__cliques.push({ cancelado: ev.defaultPrevented }); ev.preventDefault(); } });
             }""")
-            # a área de transferência: guarda o que o site copiar
-            await pg.evaluate("""() => { window.__copiado = null; window.__copiaFalha = false;
-                Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { if (window.__copiaFalha) return Promise.reject(new Error('sem permissão')); window.__copiado = t; return Promise.resolve(); } } }); }""")
 
             # ---- o rodapé ----
-            rodape = " ".join((await pg.locator(".rodape-pagina").inner_text()).split())
+            rodape = limpo(await pg.locator(".rodape-pagina").inner_text())
             confere("A Econolista é independente: não tem ligação com os mercados comparados, e os nomes e as marcas citados pertencem aos seus donos." in rodape, f"o rodapé diz que a Econolista é independente dos mercados: {rodape[:300]}")
             confere(await pg.locator("#abrirErro").is_visible() and (await pg.inner_text("#abrirErro")).strip() == "Encontrou um erro?", "o rodapé tem o link \"Encontrou um erro?\"")
             confere(await pg.locator("#abrirPrivacidade").is_visible(), "o link da privacidade continua no rodapé")
             confere(not await pg.evaluate("document.getElementById('janelaErro').open"), "a janela começa fechada")
             confere(await pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "o rodapé não cria rolagem horizontal")
 
-            # ---- a janela aberta pelo rodapé: sem produto ----
+            # ---- a janela aberta pelo rodapé: só a frase e o e-mail ----
             await pg.locator("#abrirErro").scroll_into_view_if_needed()
             await pg.click("#abrirErro"); await pg.wait_for_timeout(200)
             confere(await pg.evaluate("document.getElementById('janelaErro').open"), "o link do rodapé abre a janela")
-            confere(await pg.evaluate("document.activeElement.id") == "erroTexto", "o foco vai para o campo de texto")
-            confere(await pg.locator("#erroSobre").is_hidden(), "pelo rodapé não há \"Sobre: produto\"")
-            confere(await pg.get_attribute("#erroEmail", "aria-disabled") == "true", "campo vazio: \"Abrir meu e-mail\" está desligado (aria-disabled)")
-            confere(await pg.is_disabled("#erroCopiar"), "campo vazio: \"Copie a mensagem\" está desligado")
-            confere("Escreva o que está errado" in await pg.inner_text("#erroDica"), "campo vazio: a dica diz o que fazer")
-            confere(await pg.get_attribute("#erroTexto", "maxlength") == "600", "o campo aceita até 600 caracteres")
-            confere((await pg.inner_text("#erroEndereco")).strip() == "contato@econolista.com.br", "o endereço para o plano B (copiar) aparece na janela")
-            await pg.click("#erroEmail", force=True)
-            confere(await pg.evaluate("window.__cliques.length") == 1 and await pg.evaluate("window.__cliques[0].cancelado") is True, "clicar no botão desligado não abre o e-mail (o clique é cancelado)")
-            await pg.fill("#erroTexto", "ab")
-            confere(await pg.get_attribute("#erroEmail", "aria-disabled") == "true", "com 2 letras o botão segue desligado")
-            await pg.fill("#erroTexto", "Não consegui abrir o site no meu celular.")
-            confere(await pg.get_attribute("#erroEmail", "aria-disabled") == "false" and not await pg.is_disabled("#erroCopiar"), "ao escrever, o botão liga e o de copiar também")
-            confere((await pg.inner_text("#erroDica")).strip() == "", "ao escrever, a dica some")
-            await pg.click("#erroEmail"); await pg.wait_for_timeout(100)
-            confere(await pg.evaluate("window.__cliques.length") == 2 and await pg.evaluate("window.__cliques[1].cancelado") is False, "com texto, o clique segue para o mailto (não é cancelado pelo site)")
+            texto = limpo(await pg.locator("#janelaErro").inner_text())
+            confere(FRASE in texto and texto.endswith("Escreva para contato@econolista.com.br. Fechar"), f"a janela do rodapé traz a frase e o e-mail, e mais nada: {texto!r}")
+            confere(await pg.locator("#janelaErro textarea, #janelaErro input, #janelaErro form").count() == 0, "não há caixa de texto nem formulário na janela")
+            confere(await pg.locator("#erroDetalhes").is_hidden() and await pg.locator("#erroCopiar").is_hidden() and await pg.locator("#erroAviso").is_hidden(), "pelo rodapé não há \"Detalhes do produto\", botão de copiar nem aviso")
+            confere(await pg.locator("#erroIntroProduto").is_hidden(), "pelo rodapé não aparece o texto do produto")
+            confere(not any(w in texto.lower() for w in ("cep", "cidade", "aparelho")), "a janela não fala de CEP, cidade nem de dados do aparelho")
+            confere((await pg.inner_text("#erroEmail")).strip() == "contato@econolista.com.br", "o e-mail aparece escrito na janela")
             endereco, assunto, corpo = decodificar(await pg.get_attribute("#erroEmail", "href"))
-            confere(endereco == "contato@econolista.com.br", f"o mailto vai para o e-mail do projeto: {endereco}")
-            confere(assunto == "Econolista: encontrei um erro", f"assunto sem produto: {assunto}")
-            confere(corpo == "Não consegui abrir o site no meu celular.", f"corpo sem produto: só o texto da pessoa: {corpo!r}")
-            confere("Nada além do texto que você escrever." in (await pg.text_content("#erroJunto")), "sem produto, \"o que vai junto\" diz que só vai o texto da pessoa")
-            await pg.fill("#erroTexto", "")
-            confere(await pg.get_attribute("#erroEmail", "aria-disabled") == "true", "apagando o texto, o botão desliga de novo")
-
-            # ---- Esc fecha e o foco volta ao link do rodapé ----
+            confere(endereco == "contato@econolista.com.br" and assunto == "Econolista: encontrei um erro" and corpo is None, f"o link abre o e-mail para {endereco} com o assunto {assunto!r} e sem corpo")
+            confere(await pg.evaluate("document.activeElement.id") == "fecharErro", "o foco vai para o botão Fechar")
+            await pg.click("#erroEmail"); await pg.wait_for_timeout(100)
+            confere(await pg.evaluate("window.__cliques.length") == 1 and await pg.evaluate("window.__cliques[0].cancelado") is False, "o clique no e-mail segue para o mailto (o site não o cancela)")
             await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
             confere(not await pg.evaluate("document.getElementById('janelaErro').open"), "Esc fecha a janela")
             confere(await pg.evaluate("document.activeElement.id") == "abrirErro", "ao fechar, o foco volta ao link do rodapé")
@@ -156,59 +152,59 @@ async def rodar():
             confere(caixa2["x"] + caixa2["width"] > cartao2["x"] + cartao2["width"] - 40, "sem o gráfico, a bandeirinha continua no canto direito")
             confere(await pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "os cartões com a bandeirinha não criam rolagem horizontal")
 
-            # ---- a janela aberta por um produto: o contexto vai junto, sem o CEP ----
+            # ---- a janela aberta por um produto: os detalhes, para copiar ----
             await pg.locator(".achou-erro").nth(0).scroll_into_view_if_needed()
             await pg.locator(".achou-erro").nth(0).click(); await pg.wait_for_timeout(200)
-            confere(await pg.evaluate("document.getElementById('janelaErro').open") and await pg.evaluate("document.activeElement.id") == "erroTexto", "a bandeirinha abre a janela, com o foco no campo")
-            confere(await pg.locator("#erroSobre").is_visible() and "Arroz Branco Tipo 1 Camil 5kg" in await pg.inner_text("#erroProduto"), "a janela diz sobre qual produto é")
-            junto = await pg.inner_text("#erroJunto") if await pg.locator("#erroJunto").is_visible() else await pg.text_content("#erroJunto")
-            confere("Atacadão: R$ 24,90" in junto and "Apoio Entrega: R$ 26,10" in junto and "Supernosso: R$ 27,50" in junto, f"o que vai junto traz o preço de cada mercado: {junto!r}")
-            await pg.fill("#erroTexto", "No site do Atacadão o arroz custa R$ 23,90 & está em promoção #1?")
+            confere(await pg.evaluate("document.getElementById('janelaErro').open"), "a bandeirinha abre a janela")
+            confere(await pg.locator("#erroDetalhes h3").is_visible() and (await pg.inner_text("#erroDetalhes h3")).strip() == "Detalhes do produto", "a janela tem o título \"Detalhes do produto\"")
+            confere(await pg.locator("#erroDetalhes").is_visible() and await pg.locator("#erroCopiar").is_visible(), "os detalhes e o botão \"Copiar detalhes\" aparecem sem precisar abrir nada")
+            confere((await pg.inner_text("#erroCopiar")).strip() == "Copiar detalhes", "o botão se chama \"Copiar detalhes\"")
+            detalhes = (await pg.inner_text("#erroJunto")).strip()
+            confere(detalhes == DETALHES_1, f"os detalhes: produto, preço de cada mercado e a data dos preços (horário de Brasília): {detalhes!r}")
+            confere(await pg.locator("#erroIntroProduto").is_visible() and await pg.locator("#erroIntroGeral").is_hidden(), "a janela do produto traz o texto do produto, não o do rodapé")
+            confere("Copie os detalhes do produto, cole num e-mail e conte o que viu de errado." in limpo(await pg.inner_text("#erroIntroProduto")), "o texto diz para copiar os detalhes, colar num e-mail e contar o que viu")
+            confere(limpo(await pg.inner_text(".erro-envie")) == "Depois, envie para contato@econolista.com.br.", f"e diz para onde enviar: {limpo(await pg.inner_text('.erro-envie'))!r}")
+            confere(await pg.evaluate("document.activeElement.id") == "erroCopiar", "o foco vai para \"Copiar detalhes\"")
+            confere(await pg.locator("#janelaErro textarea, #janelaErro input, #janelaErro form").count() == 0, "também não há caixa de texto na janela do produto")
+            tudo = limpo(await pg.locator("#janelaErro").inner_text()) + " " + await pg.get_attribute("#erroEmail", "href")
+            confere(CEP not in tudo and "30130-010" not in tudo and "Belo Horizonte" not in tudo and "Belo%20Horizonte" not in tudo, "o CEP e a cidade NÃO aparecem na janela nem no e-mail")
+            texto_do_produto = limpo(await pg.locator("#janelaErro").inner_text()).lower()
+            confere(not any(w in texto_do_produto for w in ("cep", "cidade", "aparelho")), "a janela não fala de CEP, cidade nem de dados do aparelho")
+            confere(await pg.evaluate("getComputedStyle(document.getElementById('erroJunto')).userSelect") == "text", "os detalhes podem ser selecionados (plano B se a cópia for recusada)")
             endereco, assunto, corpo = decodificar(await pg.get_attribute("#erroEmail", "href"))
-            confere(assunto == "Econolista: erro em Arroz Branco Tipo 1 Camil 5kg", f"assunto com o produto: {assunto}")
-            confere(corpo.startswith("No site do Atacadão o arroz custa R$ 23,90 & está em promoção #1?\n\n---\nDados que estavam na tela (sem o seu CEP):\n"), f"o corpo começa com o texto da pessoa (com & e # intactos), o corte e os dados: {corpo[:200]!r}")
-            confere("Produto: Arroz Branco Tipo 1 Camil 5kg" in corpo, "o corpo diz o produto")
-            confere("Atacadão: R$ 24,90" in corpo and "Apoio Entrega: R$ 26,10" in corpo and "Supernosso: R$ 27,50" in corpo, "o corpo traz o preço de cada mercado")
-            confere("Preços de 07/12 às 08:00" in corpo, f"o corpo traz a data dos preços (horário de Brasília): {corpo[-80:]!r}")
-            todo = " ".join([assunto, corpo, await pg.get_attribute("#erroEmail", "href"), await pg.text_content("#erroJunto")])
-            confere(CEP not in todo and "30130-010" not in todo and "Belo Horizonte" not in todo and "Belo%20Horizonte" not in todo, "o CEP e a cidade NÃO vão na mensagem")
-            confere("O seu CEP e a sua cidade não vão" in " ".join((await pg.locator("#janelaErro").text_content()).split()), "a janela avisa que o CEP e a cidade não vão")
+            confere(endereco == "contato@econolista.com.br" and assunto == "Econolista: erro em Arroz Branco Tipo 1 Camil 5kg" and corpo is None, f"o link do e-mail leva o endereço e o assunto com o produto: {assunto!r}")
+            confere(await pg.locator("#erroAviso").is_hidden(), "antes de copiar não há aviso")
 
             # ---- copiar ----
             await pg.click("#erroCopiar"); await pg.wait_for_timeout(150)
-            copiado = await pg.evaluate("window.__copiado")
-            confere(copiado is not None and copiado.startswith("Para: contato@econolista.com.br\nAssunto: Econolista: erro em Arroz Branco Tipo 1 Camil 5kg\n\n") and corpo in copiado, f"copiar leva o endereço, o assunto e o corpo: {str(copiado)[:120]!r}")
-            confere("Mensagem copiada" in await pg.inner_text("#erroAviso"), "depois de copiar, a janela avisa")
+            confere(await pg.evaluate("window.__copiado") == DETALHES_1, f"copiar leva exatamente o que a janela mostra: {await pg.evaluate('window.__copiado')!r}")
+            confere(await pg.locator("#erroAviso").is_visible() and (await pg.inner_text("#erroAviso")).strip() == "Detalhes copiados. Cole no seu e-mail.", "depois de copiar, a janela avisa")
             await pg.evaluate("window.__copiaFalha = true")
             await pg.click("#erroCopiar"); await pg.wait_for_timeout(150)
-            confere("Não deu para copiar. Escreva para contato@econolista.com.br." in await pg.inner_text("#erroAviso"), "se a cópia falhar, a janela diz para quem escrever")
+            confere((await pg.inner_text("#erroAviso")).strip() == "Não deu para copiar. Selecione o texto acima, copie e cole no e-mail.", "se a cópia falhar, a janela diz para selecionar o texto")
             await pg.evaluate("window.__copiaFalha = false")
-
-            # ---- o limite de 600 ----
-            await pg.fill("#erroTexto", "x" * 700)
-            confere((await pg.inner_text("#erroAviso")).strip() == "", "ao mexer no texto, o aviso de \"não deu para copiar\" (ou de \"copiado\") some: ele já não vale para a mensagem nova")
-            confere(len(await pg.input_value("#erroTexto")) == 600, "o campo corta em 600 caracteres")
-            _, _, corpo_longo = decodificar(await pg.get_attribute("#erroEmail", "href"))
-            confere(len(corpo_longo) < 1500, f"o e-mail com o texto máximo fica curto: {len(corpo_longo)} caracteres no corpo")
             confere(await pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "a janela aberta não cria rolagem horizontal")
             caixa_j = await pg.locator("#janelaErro .janela").bounding_box()
-            confere(caixa_j["x"] >= 0 and caixa_j["x"] + caixa_j["width"] <= vp["width"] and caixa_j["y"] >= 0, f"a janela cabe na tela: x={caixa_j['x']:.0f} largura={caixa_j['width']:.0f} de {vp['width']}")
-            if rotulo == "celular":
-                await pg.screenshot(path=str(SAIDA / "erro-celular.png"))
+            confere(caixa_j["x"] >= 0 and caixa_j["x"] + caixa_j["width"] <= vp["width"] and caixa_j["y"] >= 0 and caixa_j["y"] + caixa_j["height"] <= vp["height"], f"a janela cabe na tela: x={caixa_j['x']:.0f} y={caixa_j['y']:.0f} {caixa_j['width']:.0f}×{caixa_j['height']:.0f} em {vp['width']}×{vp['height']}")
+            await pg.screenshot(path=str(SAIDA / f"erro-{rotulo}.png"))
 
-            # ---- Fechar ----
+            # ---- Fechar, e o aviso não sobra para a próxima vez ----
             await pg.click("#fecharErro"); await pg.wait_for_timeout(200)
             confere(not await pg.evaluate("document.getElementById('janelaErro').open"), "\"Fechar\" fecha a janela")
             confere(await pg.evaluate("document.activeElement.dataset.foco") == "e-0", "ao fechar, o foco volta à bandeirinha do produto")
+            await pg.locator(".achou-erro").nth(0).click(); await pg.wait_for_timeout(200)
+            confere(await pg.locator("#erroAviso").is_hidden() and (await pg.inner_text("#erroAviso")).strip() == "", "ao abrir de novo, o aviso de antes não está lá")
+            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
 
-            # ---- a segunda vez começa limpa, e vale o produto novo ----
+            # ---- o segundo produto: os detalhes são os dele, nada do primeiro ----
             await pg.locator(".achou-erro").nth(1).scroll_into_view_if_needed()
             await pg.locator(".achou-erro").nth(1).click(); await pg.wait_for_timeout(200)
-            confere(await pg.input_value("#erroTexto") == "", "ao abrir de novo, o campo vem vazio")
-            confere("Feijão Carioca Kicaldo 1kg" in await pg.inner_text("#erroProduto"), "e vale o produto em que a pessoa clicou")
-            await pg.fill("#erroTexto", "Faltou o Atacadão.")
-            _, assunto2, corpo2 = decodificar(await pg.get_attribute("#erroEmail", "href"))
-            confere(assunto2 == "Econolista: erro em Feijão Carioca Kicaldo 1kg" and "Supernosso: R$ 7,90" in corpo2 and "Arroz" not in corpo2, f"a mensagem do 2º produto não carrega nada do 1º: {assunto2}")
+            detalhes2 = (await pg.inner_text("#erroJunto")).strip()
+            confere(detalhes2 == DETALHES_2 and "Arroz" not in detalhes2, f"os detalhes do 2º produto não carregam nada do 1º: {detalhes2!r}")
+            _, assunto2, _ = decodificar(await pg.get_attribute("#erroEmail", "href"))
+            confere(assunto2 == "Econolista: erro em Feijão Carioca Kicaldo 1kg", f"o assunto também é o do 2º produto: {assunto2!r}")
+            await pg.click("#erroCopiar"); await pg.wait_for_timeout(150)
+            confere(await pg.evaluate("window.__copiado") == DETALHES_2, "e copiar leva os detalhes do 2º produto")
             # com a janela aberta os cartões são redesenhados (acontece quando a lista ou a busca se renova): o botão de antes some da página e o navegador não sabe mais voltar o foco
             # a ele. O site procura o botão novo pelo data-foco.
             antigo = await pg.evaluate("() => { const r = document.getElementById('resultados'); const antes = r.querySelector('[data-foco=\"e-1\"]'); r.innerHTML = r.innerHTML; return !!antes && !antes.isConnected; }")
@@ -219,10 +215,10 @@ async def rodar():
             # ---- o rodapé depois de um produto não herda o produto de antes ----
             await pg.locator("#abrirErro").scroll_into_view_if_needed()
             await pg.click("#abrirErro"); await pg.wait_for_timeout(200)
-            confere(await pg.locator("#erroSobre").is_hidden(), "o link do rodapé, depois de um produto, não traz o \"Sobre:\" do produto de antes")
-            await pg.fill("#erroTexto", "Outra coisa, sem relação com produto.")
+            texto3 = limpo(await pg.locator("#janelaErro").inner_text())
+            confere(FRASE in texto3 and await pg.locator("#erroDetalhes").is_hidden() and await pg.locator("#erroCopiar").is_hidden() and "Feijão" not in texto3, "o link do rodapé, depois de um produto, abre a janela do rodapé, sem nada do produto de antes")
             _, assunto3, corpo3 = decodificar(await pg.get_attribute("#erroEmail", "href"))
-            confere(assunto3 == "Econolista: encontrei um erro" and corpo3 == "Outra coisa, sem relação com produto.", f"e o e-mail dele não leva nada do produto de antes: {assunto3!r} {corpo3!r}")
+            confere(assunto3 == "Econolista: encontrei um erro" and corpo3 is None, f"e o e-mail dele é o geral: {assunto3!r}")
             await pg.keyboard.press("Escape"); await pg.wait_for_timeout(200)
             confere(await pg.evaluate("document.activeElement.id") == "abrirErro", "e o foco volta ao link do rodapé")
 
