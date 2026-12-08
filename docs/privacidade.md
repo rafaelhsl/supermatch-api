@@ -32,7 +32,8 @@ Até 19/11/2026 o Render guardava o **CEP inteiro** em duas linhas: a da própri
 
 - `cep_para_o_log` (em `api_supabase.py`) faz a máscara, e o que não for CEP vira `(CEP inválido)`: o parâmetro é livre, e texto de quem chama não vai para o log;
 - `EsconderCepDoLogDeAcesso` é um filtro no logger `uvicorn.access`, ligado quando a API é importada, que troca o `cep=` do endereço antes de a linha ser escrita (conferido com um uvicorn de verdade, igual ao comando do Render);
-- a API só consulta o ViaCEP com 8 dígitos (o resto responde "BR" sem consulta).
+- a API só consulta o ViaCEP com 8 dígitos (o resto responde "BR" sem consulta);
+- o **termo buscado** (que o aviso diz que fica no log) vai por `termo_para_o_log`: numa linha só, sem caracteres de controle e com no máximo 80 caracteres, para quem chama a API não forjar linhas do log ([`seguranca_da_api.md`](seguranca_da_api.md#o-que-o-log-do-servidor-recebe-o-termo-buscado)).
 
 **Registros antigos** (com o CEP inteiro) seguem o prazo de retenção do Render: **7 dias** no plano gratuito (informado pelo dono em 24/11/2026). Os últimos com o CEP inteiro são de 19/11/2026 (a correção entrou no ar nessa manhã) e **saem do Render até 26/11/2026**; a API não tem como apagá-los antes.
 

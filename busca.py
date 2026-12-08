@@ -20,6 +20,11 @@ PALAVRAS_DE_LIGACAO = {"de", "da", "do", "das", "dos", "e", "com", "para", "em"}
 MINIMO_DE_PRINCIPAIS = 3
 LIMITE_DE_RESULTADOS = 400        # a busca de "a" casava 6,6 mil produtos e o agrupamento levava 24 s
 TAMANHO_MINIMO_PARA_PREFIXO = 4   # "arro" acha "arroz"; "sal" não acha "salsicha"
+# O custo de uma busca cresce com o número de palavras (cada uma é uma passada por todo o catálogo, e de novo em cada produto achado). Uma busca de verdade tem de 1 a 6 palavras.
+# Sem teto, um pedido com "a a a a ..." (8 mil caracteres) levava 13 s no servidor em 08/12/2026, contra 0,6 s de uma busca normal: poucos pedidos assim travam a API inteira, bem abaixo
+# da cota por visitante. Palavra repetida não muda o resultado (a conta é "todas as palavras"), então sai; o que passa do teto é ignorado. docs/seguranca_da_api.md.
+MAXIMO_DE_CARACTERES_DA_BUSCA = 200
+MAXIMO_DE_PALAVRAS_DA_BUSCA = 10
 # A mesma palavra escrita de dois jeitos nos nomes dos mercados: a busca trata as duas como uma só ("maisena" acha o biscoito
 # "Maizena" e vice-versa; no catálogo de 12/11/2026, 16 nomes diziam "maizena" e 5, "maisena"; e a "Muçarela" ("mucarela", sem acento) é a mesma "Mussarela":
 # em 26/11/2026, 35 nomes distintos diziam "muçarela" e 68, "mussarela"). Vale SÓ para a busca: `sem_acento` é usada também pelas chaves do histórico de preços
@@ -46,10 +51,10 @@ def _grafia_unica(texto):
 
 
 def palavras_da_busca(item):
-    palavras = [p.strip(".,;:!?()-") for p in _grafia_unica(sem_acento(item)).split()]
+    palavras = [p.strip(".,;:!?()-") for p in _grafia_unica(sem_acento(str(item)[:MAXIMO_DE_CARACTERES_DA_BUSCA])).split()]
     palavras = [p for p in palavras if p]
     uteis = [p for p in palavras if p not in PALAVRAS_DE_LIGACAO]
-    return uteis or palavras
+    return list(dict.fromkeys(uteis or palavras))[:MAXIMO_DE_PALAVRAS_DA_BUSCA]      # sem repetidas (na mesma ordem) e com teto
 
 
 def indexar(produtos):

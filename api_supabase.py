@@ -66,11 +66,13 @@ def _limitar(limite):
         raise HTTPException(status_code=429, detail="Muitos pedidos em pouco tempo. Espere um minuto e tente de novo.", headers={"Retry-After": segundos_para_esperar(espera)})
     return dependencia
 
+# CORS aberto de propósito (o site é só um dos clientes possíveis; não há login nem cookie), mas só para o que a API faz: ler (GET). POST, PUT e DELETE nem existem aqui, então não há por que o
+# navegador de outro site ser autorizado a tentá-los.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
-    allow_methods=["*"],
+    allow_methods=["GET", "HEAD", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -80,6 +82,13 @@ def cep_para_o_log(cep) -> str:
     CEP não é escrito no log. Veja o aviso de privacidade em site/index.html e docs/privacidade.md."""
     digitos = re.sub(r"\D", "", str(cep))
     return f"{digitos[:5]}-***" if len(digitos) >= 5 else "(CEP inválido)"
+
+
+def termo_para_o_log(item) -> str:
+    """O que a pessoa buscou, para o log: numa linha só e com no máximo 80 caracteres. O parâmetro é livre (qualquer um chama a API): com quebra de linha ou caractere de controle,
+    quem chamasse poderia forjar linhas no log do Render (como a do limite de pedidos) ou mandar um texto de 16 mil caracteres para ele."""
+    limpo = "".join(c for c in " ".join(str(item).split()) if c.isprintable())
+    return limpo if len(limpo) <= 80 else limpo[:79] + "…"
 
 
 class EsconderCepDoLogDeAcesso(logging.Filter):
@@ -297,7 +306,7 @@ def historico_de_precos(chaves: str):
 
 @app.get("/comparar", dependencies=[Depends(_limitar(_limite_de_buscas))])
 def buscar_e_comparar(cep: str, item: str, todos: bool = False, origem: str = ""):
-    print(f"\n📡 API Recebeu pedido ULTRA-RÁPIDO! Item: '{item}' | CEP: '{cep_para_o_log(cep)}'")
+    print(f"\n📡 API Recebeu pedido ULTRA-RÁPIDO! Item: '{termo_para_o_log(item)}' | CEP: '{cep_para_o_log(cep)}'")
 
     uf_cliente = obter_uf_pelo_cep(cep)
 
@@ -306,7 +315,7 @@ def buscar_e_comparar(cep: str, item: str, todos: bool = False, origem: str = ""
     busca = buscar_detalhado(carregar_catalogo(uf_cliente), item, incluir_so_citam=todos)
     produtos_encontrados = busca.produtos
     ocultos = busca.ocultos_so_citam + busca.ocultos_pelo_limite
-    print(f"🔍 '{item}': {len(produtos_encontrados)} produtos encontrados ({ocultos} ficaram de fora)")
+    print(f"🔍 '{termo_para_o_log(item)}': {len(produtos_encontrados)} produtos encontrados ({ocultos} ficaram de fora)")
     # Medição de uso (nada do pedido vai junto, só o nome do que aconteceu). `origem=lista` é o site renovando sozinho os preços da lista de
     # compras: não é uma busca de alguém, então não entra na conta de buscas.
     if origem == ORIGEM_DA_LISTA:
