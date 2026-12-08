@@ -8,12 +8,14 @@ import uvicorn
 import urllib.parse
 import urllib.request
 import json
+from collections import namedtuple
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client, Client
 
 from busca import buscar_detalhado, indexar, sem_acento
+from cache_das_buscas import CacheDasBuscas, chave_da_busca
 from Comparador_inteligente import cruzar_multiplos_produtos
 from equivalencia import com_equivalencia, familias_equivalentes
 from historico import chave_do_produto, hoje_em_brasilia
@@ -149,6 +151,7 @@ COLUNAS_DO_CATALOGO = COLUNAS_SEM_UNIDADE + ",unidade"
 _catalogos = {}   # uf -> (momento em que foi carregado, catálogo indexado)
 _quedas = QuedasDoHistorico()   # preços de 7 dias antes, para o selo de queda
 _series = CacheDeSeries()       # séries de preço de produtos, para o gráfico "histórico de preços" (/historico)
+_buscas = CacheDasBuscas()      # a conta de cada busca (/comparar) por alguns minutos: a repetida sai de graça (cache_das_buscas.py, docs/seguranca_da_api.md)
 _travas = {}      # uf -> trava: uma atualização por vez
 _travas_das_travas = threading.Lock()
 
@@ -304,37 +307,23 @@ def historico_de_precos(chaves: str):
     return {"hoje": hoje_em_brasilia().isoformat(), "produtos": [{"mercado": m, "chave": k, "intervalos": series[(m, k)]} for m, k in pares]}
 
 
-@app.get("/comparar", dependencies=[Depends(_limitar(_limite_de_buscas))])
-def buscar_e_comparar(cep: str, item: str, todos: bool = False, origem: str = ""):
-    print(f"\n📡 API Recebeu pedido ULTRA-RÁPIDO! Item: '{termo_para_o_log(item)}' | CEP: '{cep_para_o_log(cep)}'")
+BuscaGuardada = namedtuple("BuscaGuardada", "produtos ocultos resto")    # quantos produtos, quantos ficaram de fora, e o resto da resposta (só leitura: é compartilhado)
 
-    uf_cliente = obter_uf_pelo_cep(cep)
 
+def _calcular_busca(catalogo, item: str, todos: bool) -> BuscaGuardada:
+    """A parte da resposta de /comparar que só depende da busca e do catálogo (nada de quem pediu): é isto que `_buscas` guarda.
+
+    O que sai daqui é compartilhado entre todos os pedidos iguais: ninguém pode alterá-lo depois (a resposta o lê e o FastAPI o converte, sem mexer)."""
     # Produtos "principais" da busca; os que só citam a palavra no meio do nome ficam de fora quando há principais
     # suficientes (ver busca.py), a menos que se peça `todos=1`.
-    busca = buscar_detalhado(carregar_catalogo(uf_cliente), item, incluir_so_citam=todos)
+    busca = buscar_detalhado(catalogo, item, incluir_so_citam=todos)
     produtos_encontrados = busca.produtos
     ocultos = busca.ocultos_so_citam + busca.ocultos_pelo_limite
-    print(f"🔍 '{termo_para_o_log(item)}': {len(produtos_encontrados)} produtos encontrados ({ocultos} ficaram de fora)")
-    # Medição de uso (nada do pedido vai junto, só o nome do que aconteceu). `origem=lista` é o site renovando sozinho os preços da lista de
-    # compras: não é uma busca de alguém, então não entra na conta de buscas.
-    if origem == ORIGEM_DA_LISTA:
-        _medidor.contar(EVENTO_ATUALIZACAO_DA_LISTA)
-    else:
-        _medidor.contar(EVENTO_BUSCA)
-        if not produtos_encontrados and not ocultos:
-            _medidor.contar(EVENTO_BUSCA_SEM_RESULTADO)
-
     relatorio_final = cruzar_multiplos_produtos([produtos_encontrados])
     # Grupos vendidos em mais mercados primeiro (são os que permitem comparar), depois ordem alfabética
     relatorio_final.sort(key=lambda g: (-len(g['opcoes_de_compra']), sem_acento(g['produto_base'])))
     mercados_acionados = list(set([p['supermercado'] for p in produtos_encontrados]))
-    
-    return {
-        "status": "sucesso",
-        "cep": cep,
-        "uf": uf_cliente,
-        "item": item,
+    resto = {
         "mercados_consultados": mercados_acionados,
         "ocultos": ocultos,
         "ocultos_so_citam": busca.ocultos_so_citam,
@@ -343,6 +332,36 @@ def buscar_e_comparar(cep: str, item: str, todos: bool = False, origem: str = ""
         # Presente = os produtos trazem `chave_equivalencia`/`rotulo_equivalencia` (o site usa as chaves da API e não as suas).
         "equivalencia_familias": familias_equivalentes(),
         "carrinho_comparativo": relatorio_final
+    }
+    return BuscaGuardada(len(produtos_encontrados), ocultos, resto)
+
+
+@app.get("/comparar", dependencies=[Depends(_limitar(_limite_de_buscas))])
+def buscar_e_comparar(cep: str, item: str, todos: bool = False, origem: str = ""):
+    print(f"\n📡 API Recebeu pedido ULTRA-RÁPIDO! Item: '{termo_para_o_log(item)}' | CEP: '{cep_para_o_log(cep)}'")
+
+    uf_cliente = obter_uf_pelo_cep(cep)
+    catalogo = carregar_catalogo(uf_cliente)
+
+    # A conta pesada (a busca e o agrupamento) é a mesma para quem busca o mesmo, então fica guardada por alguns minutos (cache_das_buscas.py).
+    # O que é de quem pediu (o CEP, a UF e o texto digitado) é montado de novo a cada pedido e NUNCA entra no que fica guardado.
+    guardada, repetida = _buscas.obter(chave_da_busca(uf_cliente, item, todos), catalogo, lambda: _calcular_busca(catalogo, item, todos))
+    print(f"🔍 '{termo_para_o_log(item)}': {guardada.produtos} produtos encontrados ({guardada.ocultos} ficaram de fora)" + (" [resposta guardada]" if repetida else ""))
+    # Medição de uso (nada do pedido vai junto, só o nome do que aconteceu). `origem=lista` é o site renovando sozinho os preços da lista de
+    # compras: não é uma busca de alguém, então não entra na conta de buscas. Conta também quando a resposta vem da memória: é uma busca de alguém.
+    if origem == ORIGEM_DA_LISTA:
+        _medidor.contar(EVENTO_ATUALIZACAO_DA_LISTA)
+    else:
+        _medidor.contar(EVENTO_BUSCA)
+        if not guardada.produtos and not guardada.ocultos:
+            _medidor.contar(EVENTO_BUSCA_SEM_RESULTADO)
+
+    return {
+        "status": "sucesso",
+        "cep": cep,
+        "uf": uf_cliente,
+        "item": item,
+        **guardada.resto,
     }
 
 if __name__ == "__main__":

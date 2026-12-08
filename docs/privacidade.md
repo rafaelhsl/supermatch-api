@@ -35,6 +35,8 @@ Até 19/11/2026 o Render guardava o **CEP inteiro** em duas linhas: a da própri
 - a API só consulta o ViaCEP com 8 dígitos (o resto responde "BR" sem consulta);
 - o **termo buscado** (que o aviso diz que fica no log) vai por `termo_para_o_log`: numa linha só, sem caracteres de controle e com no máximo 80 caracteres, para quem chama a API não forjar linhas do log ([`seguranca_da_api.md`](seguranca_da_api.md#o-que-o-log-do-servidor-recebe-o-termo-buscado)).
 
+**O que a API guarda na memória.** Desde 08/12/2026 a conta de cada busca fica guardada por 5 minutos (`cache_das_buscas.py`, [`seguranca_da_api.md`](seguranca_da_api.md#o-cache-das-buscas-a-busca-repetida-sai-de-graça)) para a busca repetida sair de graça. Ali ficam **só as palavras da busca** (já limpas), a UF e os produtos achados: **nunca o CEP, o IP nem o texto como foi digitado**. A resposta de uma pessoa leva o CEP dela escrito de novo a cada pedido e não sai para outra (`tests/test_seguranca_da_api.py`). Nada disso vai para o banco nem para fora do servidor, e some quando o Render reinicia.
+
 **Registros antigos** (com o CEP inteiro) seguem o prazo de retenção do Render: **7 dias** no plano gratuito (informado pelo dono em 24/11/2026). Os últimos com o CEP inteiro são de 19/11/2026 (a correção entrou no ar nessa manhã) e **saem do Render até 26/11/2026**; a API não tem como apagá-los antes.
 
 ## "Apagar meus dados deste aparelho"
