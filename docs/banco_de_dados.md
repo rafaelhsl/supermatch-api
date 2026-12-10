@@ -53,8 +53,8 @@ só guarda `kg` para o hortifrúti ([`hortifruti.md`](hortifruti.md)), que a car
 - **Só no código:** `uf_cobertura` é fixada em `alimentar_banco.py`, não é lida do site do mercado.
 - **Só no código:** um produto é reconhecido só por `supermercado` + `nome`. Não há código de
   barras nem SKU, e nada impede linhas repetidas.
-- `atualizado_em` já registra a hora da coleta, mas a API **não a devolve**, então o site não mostra
-  quão recentes são os preços.
+- `atualizado_em` registra a hora da coleta, e a API **a devolve** em cada produto. O site a usa para o
+  [aviso de preço velho](site.md#aviso-de-preço-velho) (preço com mais de 36 horas) e para a data "Preços de …" do cupom.
 
 ## Segurança (RLS)
 
@@ -171,7 +171,8 @@ já pagina o catálogo (veja [Como os dados saem](#como-os-dados-saem)).
 Riscos conhecidos desse fluxo:
 
 - **Dados antigos podem ficar:** se um mercado falhar, o preço dele continua o do último dia em que
-  deu certo. A API não devolve `atualizado_em`, então o site não mostra a idade do preço.
+  deu certo. A API devolve `atualizado_em`, e o site avisa quando o preço mais antigo da tela passa de 36 horas
+  ([aviso de preço velho](site.md#aviso-de-preço-velho)).
 - Os preços são os de um único CEP (Betim), mas a API os devolve para qualquer CEP da mesma UF. O
   modelo de cobertura por CEP ainda não existe.
 - O Super ABC é coletado na unidade de Betim; o Atacadão, na loja de Betim.

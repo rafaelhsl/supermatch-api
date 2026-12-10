@@ -146,12 +146,14 @@ Um token do GitHub vence. O token criado em 13/11/2026 vale até **13/11/2027** 
 
 ### O lembrete automático
 
-Não depende de lembrar de olhar a agenda: o workflow [`lembretes.yml`](../.github/workflows/lembretes.yml) roda todo dia (09:23 em Brasília), lê [`dados/lembretes.json`](../dados/lembretes.json) e, quando chega o dia de um lembrete, **abre uma issue no repositório, atribuída ao dono** (o GitHub manda o e-mail). Hoje são três:
+Não depende de lembrar de olhar a agenda: o workflow [`lembretes.yml`](../.github/workflows/lembretes.yml) roda todo dia (09:23 em Brasília), lê [`dados/lembretes.json`](../dados/lembretes.json) e, quando chega o dia de um lembrete, **abre uma issue no repositório, atribuída ao dono** (o GitHub manda o e-mail). Hoje são cinco (o arquivo também cuida do vencimento do domínio, veja [`nome_e_dominio.md`](nome_e_dominio.md)):
 
 | Quando | O quê |
 |---|---|
 | 13/10/2027 | **Renovar o token** (vence em 13/11/2027). A issue traz o passo a passo, manda trocar também o `X-GitHub-Api-Version` e **acrescentar os próximos lembretes** |
+| 28/10/2027 | **Renovar o domínio** `econolista.com.br` no Registro.br (vence em 27/11/2027) |
 | 06/11/2027 | **Última chamada**: faltam 7 dias para o token vencer |
+| 20/11/2027 | **Última chamada**: faltam 7 dias para o domínio vencer |
 | 10/02/2028 | **Trocar a versão da API do GitHub** (a `2022-11-28` deixa de funcionar em 10/03/2028), caso não tenha sido trocada na renovação |
 
 - **Uma issue por lembrete**, uma vez só: se já existe uma com o mesmo título (aberta ou **fechada**), não abre outra. Se o workflow ficar parado, o lembrete atrasado sai quando ele voltar.

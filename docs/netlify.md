@@ -50,7 +50,7 @@ O Netlify também oferece uma medição de visitas "sem cookies e sem JavaScript
 
 ## Se um dia for preciso sair do Netlify
 
-O site é um arquivo, três fontes e uma imagem: mudar de hospedagem é simples. **Hoje o endereço do site é o do Netlify** (`spontaneous-hamster-cd3133.netlify.app`, nas tags `canonical`, `og:url` e `og:image` de [`site.md`](site.md#pré-visualização-do-link-tags-og)): sair agora muda o link e obriga a trocar essas 3 tags. **Com um domínio próprio** ([`licenca_e_dominio.md`](licenca_e_dominio.md)), o link que for divulgado passa a ser o do domínio, e trocar de hospedagem depois só pede mudar para onde o domínio aponta: o link não muda. O que se levantou em 24/11/2026:
+O site é um arquivo, três fontes e uma imagem: mudar de hospedagem é simples. **Desde 27/11/2026 o endereço do site é o domínio próprio** (`econolista.com.br`, nas tags `canonical`, `og:url` e `og:image` de [`site.md`](site.md#pré-visualização-do-link-tags-og); veja [`nome_e_dominio.md`](nome_e_dominio.md)): trocar de hospedagem só pede mudar para onde o domínio aponta (o DNS, no Registro.br), e o link divulgado não muda. Só o endereço antigo que o Netlify sorteou (`spontaneous-hamster-cd3133.netlify.app`) deixaria de funcionar. O que se levantou em 24/11/2026, quando o endereço ainda era esse:
 
 | Alternativa | Em poucas palavras |
 |---|---|
