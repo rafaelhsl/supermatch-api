@@ -41,7 +41,7 @@ O aviso de privacidade promete que o site **não tem rastreadores, não usa o Go
 Uma política **larga demais** não protege; **justa demais** derruba o site no ar (uma conexão que ela não deixa, e a busca para de funcionar). Por isso há três camadas:
 
 1. **`tests/test_cabecalhos.py`** confere a política contra o que o `site/index.html` **realmente chama**: o `connect-src` tem de ser exatamente os endereços `https://` que o script usa. Se o site passar a chamar um endereço novo (ou deixar de chamar um), o teste falha e diz qual.
-2. **Os 12 testes de navegador servem o site com estes mesmos cabeçalhos** (`tests/navegador/_comum.py` lê o `netlify.toml`). Uma violação aparece como erro de teste, e não só no ar.
+2. **Todos os testes de navegador (`tests/navegador/`) servem o site com estes mesmos cabeçalhos** (`tests/navegador/_comum.py` lê o `netlify.toml`). Uma violação aparece como erro de teste, e não só no ar.
 3. **`tests/navegador/test_site_cabecalhos.py`** prova que o navegador **aplica** a política: tenta carregar de `example.com` um `fetch`, um XHR, um script, uma imagem, uma moldura e um estilo, e todos são barrados; a API, a BrasilAPI e o ViaCEP passam; as letras do próprio site carregam.
 
 ## Para mudar a política (quando o site passar a falar com um endereço novo)

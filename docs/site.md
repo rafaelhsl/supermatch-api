@@ -1,6 +1,6 @@
 # Site
 
-O site é **um arquivo só**, `site/index.html`, com HTML, CSS e JavaScript juntos (mais a pasta `site/fonts/`, com as letras, e a imagem `site/og.png`). Não tem etapa de montagem nem biblioteca, e não pede nada ao Google: as fontes são daqui. Para publicar, suba esse arquivo no Netlify (o repositório não está ligado a ele, então é manual).
+O site é **um arquivo só**, `site/index.html`, com HTML, CSS e JavaScript juntos (mais a pasta `site/fonts/`, com as letras, e a imagem `site/og.png`). Não tem etapa de montagem nem biblioteca, e não pede nada ao Google: as fontes são daqui. O Netlify está ligado ao repositório e publica sozinho a cada merge na `main` que mude algo dentro de `site/` (a regra `ignore` do `netlify.toml` cancela o resto); cada publicação gasta créditos, veja [`netlify.md`](netlify.md).
 
 ## O que a pessoa faz
 

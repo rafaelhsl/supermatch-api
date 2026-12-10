@@ -9,7 +9,7 @@ A pessoa informa o CEP, busca os produtos, monta a lista e vê **o total em cada
 ## O que o site faz
 
 - **Lista de compras com cupom por mercado:** o total em cada barraca, o mais barato destacado e o que falta em cada uma.
-- **Produto exato ou equivalente:** o mesmo produto em mercados diferentes (pelo código de barras) ou "qualquer marca" do mesmo tipo e tamanho (58 famílias, como arroz, leite, óleo, fralda, banana), sempre na dúvida **não junta**.
+- **Produto exato ou equivalente:** o mesmo produto em mercados diferentes (pelo código de barras) ou "qualquer marca" do mesmo tipo e tamanho (65 famílias, como arroz, leite, óleo, fralda, banana), sempre na dúvida **não junta**.
 - **Filtros da busca:** marcar "Hortifrúti" (ou Mercearia, Limpeza...) deixa só os produtos daquela categoria, e "Vendido em" deixa só o que o mercado marcado vende, com o preço dos outros ao lado ([`docs/site.md`](docs/site.md#filtros-da-busca-categoria-e-mercado)).
 - **Hortifrúti por quilo:** frutas, verduras e legumes com o preço do quilo ("R$ 3,79/kg") e a lista em quilos.
 - **Selo "caiu X% em 7 dias"** a partir do histórico de preços, e **aviso de preço velho** quando uma coleta não veio.
@@ -30,7 +30,7 @@ Super ABC (API pública da loja, VIP Commerce)          ─┘   (GitHub Actions
                                                              07:30 de Brasília)  histórico)                      1 arquivo HTML)
 ```
 
-- **Coleta** ([`coletor_vtex.py`](coletor_vtex.py) e [`coletor_vip.py`](coletor_vip.py), o do Super ABC): 138 termos (100 de prateleira, 28 de hortifrúti e 10 de carnes e queijos a peso), até 100 produtos por termo e mercado, cerca de 8 mil produtos por dia. Falha de um mercado não apaga os dados dele: ficam os do dia anterior ([`docs/carga_diaria.md`](docs/carga_diaria.md), [`docs/robos.md`](docs/robos.md)).
+- **Coleta** ([`coletor_vtex.py`](coletor_vtex.py) e [`coletor_vip.py`](coletor_vip.py), o do Super ABC): 138 termos (100 de prateleira, 28 de hortifrúti e 10 de carnes e queijos a peso), até 100 produtos por termo e mercado, cerca de 9,5 mil produtos por dia (9.591 na carga de 26/11/2026, a primeira com os 138 termos). Falha de um mercado não apaga os dados dele: ficam os do dia anterior ([`docs/carga_diaria.md`](docs/carga_diaria.md), [`docs/robos.md`](docs/robos.md)).
 - **Banco** (Supabase): a foto do dia (`produtos`), o histórico de preços desde 04/11/2026 e as somas diárias da medição de uso (`uso_diario`) ([`docs/banco_de_dados.md`](docs/banco_de_dados.md), [`docs/historico_de_precos.md`](docs/historico_de_precos.md), [`docs/uso_do_site.md`](docs/uso_do_site.md)).
 - **API** ([`api_supabase.py`](api_supabase.py)): busca no catálogo em memória, agrupa o mesmo produto de mercados diferentes ([`Comparador_inteligente.py`](Comparador_inteligente.py)) e calcula as famílias de equivalência ([`equivalencia.py`](equivalencia.py)). `GET /comparar?cep=&item=`, `GET /historico?chaves=` e `GET /saude`.
 - **Site** ([`site/index.html`](site/index.html)): um arquivo só, sem biblioteca e sem etapa de montagem. As regras do navegador estão em blocos puros, testados em Node ([`docs/site.md`](docs/site.md)). A publicação no Netlify gasta créditos a cada mudança no site: [`docs/netlify.md`](docs/netlify.md). Licença do código (decidido: sem licença) e domínio próprio: [`docs/licenca_e_dominio.md`](docs/licenca_e_dominio.md); nome e domínio: [`docs/nome_e_dominio.md`](docs/nome_e_dominio.md).
